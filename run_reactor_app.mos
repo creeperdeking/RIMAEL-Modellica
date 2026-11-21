@@ -1,0 +1,17 @@
+// Build + simulate RIMAEL.Reactor (app package without Buildings) and export FuelPlate.T
+cd("work");
+loadModel(Modelica);
+getErrorString();
+loadFile("../RIMAEL_App.mo");
+getErrorString();
+simulate(
+  RIMAEL.Reactor,
+  startTime = 0,
+  stopTime = 700,
+  numberOfIntervals = 700,
+  method = "dassl",
+  tolerance = 1e-6,
+  outputFormat = "csv",
+  variableFilter = "time|FuelPlate\\.T"
+);
+getErrorString();

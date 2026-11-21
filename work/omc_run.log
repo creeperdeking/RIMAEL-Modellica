@@ -1,0 +1,29 @@
+"C:/Users/alexi/MEGADocuments/Projets/RIMAG/RIMAEL-Modellica/work"
+true
+""
+true
+"Notification: RIMAEL requested package Modelica of version 4.0.0. Modelica 4.1.0 is used instead which states that it is fully compatible without conversion script needed.
+"
+record SimulationResult
+    resultFile = "C:/Users/alexi/MEGADocuments/Projets/RIMAG/RIMAEL-Modellica/work/RIMAEL.Reactor_res.csv",
+    simulationOptions = "startTime = 0.0, stopTime = 700.0, numberOfIntervals = 700, tolerance = 1e-6, method = 'dassl', fileNamePrefix = 'RIMAEL.Reactor', options = '', outputFormat = 'csv', variableFilter = 'time|FuelPlate\\\\.T', cflags = '', simflags = '-override=FuelPlate.T=1423.15,disk.T_start=1273.15'",
+    messages = "LOG_STDOUT        | warning | The default linear solver fails, the fallback solver with total pivoting is started at time 0.000000. That might raise performance issues, for more information use -lv LOG_LS.
+LOG_STDOUT        | warning | The default linear solver fails, the fallback solver with total pivoting is started at time 0.000000. That might raise performance issues, for more information use -lv LOG_LS.
+LOG_STDOUT        | warning | The default linear solver fails, the fallback solver with total pivoting is started at time 0.000000. That might raise performance issues, for more information use -lv LOG_LS.
+LOG_STDOUT        | warning | The default linear solver fails, the fallback solver with total pivoting is started at time 0.000000. That might raise performance issues, for more information use -lv LOG_LS.
+LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
+LOG_SUCCESS       | info    | The simulation finished successfully.
+",
+    timeFrontend = 1.6133948,
+    timeBackend = 12.5170203,
+    timeSimCode = 0.875216,
+    timeTemplates = 2.1236194,
+    timeCompile = 79.1880103,
+    timeSimulation = 7.9698597,
+    timeTotal = 104.2907857
+end SimulationResult;
+"Warning: The model contains alias variables with redundant start and/or conflicting nominal values. It is recommended to resolve the conflicts, because otherwise the system could be hard to solve. To print the conflicting alias sets and the chosen candidates please use -d=aliasConflicts.
+Warning: The initial conditions are not fully specified. For more information set -d=initialization. In OMEdit Tools->Options->Simulation->Show additional information from the initialization process, in OMNotebook call setCommandLineOptions(\"-d=initialization\").
+"
+
+

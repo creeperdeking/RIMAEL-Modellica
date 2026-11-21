@@ -1,0 +1,17 @@
+﻿cd("work");
+loadModel(Modelica);
+getErrorString();
+loadFile("../RIMAEL_App.mo");
+getErrorString();
+simulate(
+  RIMAEL.Reactor,
+  startTime = 0,
+  stopTime = 700,
+  numberOfIntervals = 700,
+  method = "dassl",
+  tolerance = 1e-6,
+  outputFormat = "csv",
+  variableFilter = "time|FuelPlate\\\\.T",
+  simflags = "-override=fuel_arc_frac=0.16666666666666666,tpv_arc_frac=0.5,shield1_arc_frac=0.16666666666666666,shield2_arc_frac=0.16666666666666666"
+);
+getErrorString();

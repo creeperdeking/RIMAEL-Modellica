@@ -1,0 +1,4 @@
+loadFile("RIMAEL/package.mo");
+getErrorString();
+getClassNames(RIMAEL);
+getErrorString();
