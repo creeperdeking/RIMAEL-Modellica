@@ -19,6 +19,7 @@ ORDER = [
     "TwoFaceDiskSection",
     "Disk",
     "GapAtmosphere",
+    "AirbridgeAbsorption",
     "Reactor",
 ]
 

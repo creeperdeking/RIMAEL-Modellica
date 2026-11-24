@@ -10,4 +10,5 @@ DiskSection
 TwoFaceDiskSection
 Disk
 GapAtmosphere
+AirbridgeAbsorption
 Reactor

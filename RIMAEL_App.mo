@@ -241,6 +241,8 @@ package RIMAEL
     outer parameter Real Gr_fuel;
     outer parameter Real Gr_shield;
     outer parameter Real Gr_tpv;
+    outer parameter Real G_fuel_gap "Helium conductance of one face fully on the fuel arc [W/K]";
+    outer parameter Real G_disk_shell "Helium conductance of one face fully on the TPV arc [W/K]";
     // Circuit fractions of the full disk (sum ≈ 1); set from the app geometry.
     outer parameter Real fuel_arc_frac;
     outer parameter Real tpv_arc_frac;
@@ -296,11 +298,11 @@ package RIMAEL
       Placement(transformation(origin = {-63, 65}, extent = {{-15, -15}, {15, 15}})));
     Modelica.Thermal.HeatTransfer.Components.HeatCapacitor disk_section_heatCapacitor(C = C, T(start = T_start)) annotation(
       Placement(transformation(origin = {85, 171}, extent = {{-19, -19}, {19, 19}})));
-    SwitchedThermalConductor conduction_fuel(tSwitch = tSwitch, Gon = 61.6) annotation(
+    SwitchedThermalConductor conduction_fuel(tSwitch = tSwitch, Goff = G_fuel_gap, Gon = G_fuel_gap) annotation(
       Placement(transformation(origin = {52, 108}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
     SwitchedThermalConductor conduction_shield(tSwitch = tSwitch, Gon = 61.6) annotation(
       Placement(transformation(origin = {52, 44}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
-    SwitchedThermalConductor conduction_TPV(tSwitch = tSwitch, Gon = 61.6) annotation(
+    SwitchedThermalConductor conduction_TPV(tSwitch = tSwitch, Goff = G_disk_shell, Gon = G_disk_shell) annotation(
       Placement(transformation(origin = {52, -30}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
     SwitchedThermalConductor conduction_shield2(tSwitch = tSwitch, Gon = 61.6) annotation(
       Placement(transformation(origin = {52, -102}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
@@ -476,6 +478,7 @@ package RIMAEL
     // Parameters
     parameter SI.HeatCapacity heat_capacity_section = 6758 "Heat capacity (J/K)";
     parameter SI.Temperature T_start = 293.15 "Start temperature";
+    Real T_mean "Mean of the twelve sector temperatures [K]";
     // External port (environment side) + fraction input
     // Internals
     Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_a fuel_port1 annotation(
@@ -559,6 +562,7 @@ package RIMAEL
   Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_b shield2_port2_cond annotation(
       Placement(transformation(origin = {120, 78}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {100, -98}, extent = {{-10, -10}, {10, 10}})));
   equation
+    T_mean = (tSens1.T + tSens2.T + tSens3.T + tSens4.T + tSens5.T + tSens6.T + tSens7.T + tSens8.T + tSens9.T + tSens10.T + tSens11.T + tSens12.T)/12;
   // EXACTLY ONE thermal path: p --(port_a)-> rad --(port_b)-> cap
     connect(fuel_port1, twoFaceDiskSection1.fuel_port1) annotation(
       Line(points = {{-130, 284}, {-85, 284}, {-85, 220}, {-40, 220}}, color = {191, 0, 0}));
@@ -994,10 +998,33 @@ package RIMAEL
         Text(extent = {{-80, 20}, {80, -20}}, textString = "Gap")}));
   end GapAtmosphere;
 
+  model AirbridgeAbsorption
+    "Heat flow from the vacuum shell into the air-bridge cells.
+     The table is absorbed flux versus shell temperature, from the same spectral integral as the thermodynamics tab."
+    extends Modelica.Thermal.HeatTransfer.Interfaces.Element1D;
+    parameter Real area_cm2 = 1 "Both cell faces [cm2]" annotation(Evaluate = false);
+    parameter String fileName = "tpv_absorbed.txt" "Columns: shell temperature [C], absorbed flux [W/cm2]";
+    Modelica.Blocks.Sources.RealExpression shellDegC(y = port_a.T - 273.15);
+    Modelica.Blocks.Tables.CombiTable1Ds absorbed(
+      tableOnFile = true,
+      fileName = fileName,
+      tableName = "qabs",
+      columns = {2},
+      smoothness = Modelica.Blocks.Types.Smoothness.LinearSegments,
+      extrapolation = Modelica.Blocks.Types.Extrapolation.HoldLastPoint,
+      verboseRead = false);
+  equation
+    connect(shellDegC.y, absorbed.u);
+    Q_flow = area_cm2*absorbed.y[1];
+  end AirbridgeAbsorption;
+
   model Reactor
-    inner parameter Real Gr_fuel = 1.009;
+    inner parameter Real Gr_fuel = 1.009 "Fuel-disk radiation factor of one face fully on the fuel arc" annotation(Evaluate = false);
     inner parameter Real Gr_shield = 0.0;
-    inner parameter Real Gr_tpv = 0.156;
+    inner parameter Real Gr_tpv = 0.156 "Disk-shell radiation factor of one face fully on the TPV arc" annotation(Evaluate = false);
+    inner parameter Real G_fuel_gap = 61.6 "Helium conductance of one face fully on the fuel arc [W/K]" annotation(Evaluate = false);
+    inner parameter Real G_disk_shell = 61.6 "Helium conductance of one face fully on the TPV arc [W/K]" annotation(Evaluate = false);
+    inner parameter Real T_cell = 298.15 "Cell coolant temperature [K]" annotation(Evaluate = false);
     // Angular circuit fractions (full circle = 1). Defaults match the old N=12 layout (2/2/6/2).
     // Evaluate=false so -override from the app updates nested overlap arcs.
     inner parameter Real fuel_arc_frac(min = 1e-6, max = 1) = 2/12 "Fuel arc / 2π" annotation(Evaluate = false);
@@ -1013,6 +1040,12 @@ package RIMAEL
       Placement(transformation(origin = {0, 46}, extent = {{-14, -14}, {14, 14}})));
     Modelica.Thermal.HeatTransfer.Sources.FixedTemperature coolWaterTemp(T = 333.15) annotation(
       Placement(transformation(origin = {2, -40}, extent = {{-10, -10}, {10, 10}})));
+    Modelica.Thermal.HeatTransfer.Components.HeatCapacitor VacuumShell(C = 100, T(start = 1400)) annotation(
+      Placement(transformation(origin = {90, -40}, extent = {{-10, -10}, {10, 10}})));
+    Modelica.Thermal.HeatTransfer.Sources.FixedTemperature cellTemp(T = T_cell) annotation(
+      Placement(transformation(origin = {130, -40}, extent = {{-10, -10}, {10, 10}})));
+    AirbridgeAbsorption cellHeat annotation(
+      Placement(transformation(origin = {110, -40}, extent = {{-10, -10}, {10, 10}})));
     Disk disk(tSwitch = tShutdown, heat_capacity_section = 23569, T_start = 1373.15) annotation(
       Placement(transformation(origin = {52, -10}, extent = {{-10, -10}, {10, 10}})));
     Modelica.Thermal.HeatTransfer.Sources.PrescribedHeatFlow prescribedHeatFlow annotation(
@@ -1021,10 +1054,6 @@ package RIMAEL
       Placement(transformation(origin = {-102, 32}, extent = {{-10, -10}, {10, 10}})));
     Modelica.Blocks.Sources.RealExpression rotationSpeed(y = if time < tShutdown then rpsDisk else 0) annotation(
       Placement(transformation(origin = {-102, 8}, extent = {{-10, -10}, {10, 10}})));
-    GapAtmosphere AtmosphereFuelDisk(tSwitch = tShutdown) annotation(
-      Placement(transformation(origin = {54, 56}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
-    RIMAEL.GapAtmosphere AtmosphereFuelDisk1(tSwitch = tShutdown) annotation(
-      Placement(transformation(origin = {54, 32}, extent = {{10, -10}, {-10, 10}})));
   equation
     rotRPS_common = rotationSpeed.y;
     connect(prescribedHeatFlow.port, FuelPlate.port) annotation(
@@ -1037,34 +1066,34 @@ package RIMAEL
       Line(points = {{62, 0}, {72, 0}, {72, 8}, {0, 8}, {0, 32}}, color = {191, 0, 0}));
   connect(disk.shield1_port1, coolWaterTemp.port) annotation(
       Line(points = {{42, -2}, {30, -2}, {30, -40}, {12, -40}}, color = {191, 0, 0}));
-  connect(disk.TPV_port1, coolWaterTemp.port) annotation(
-      Line(points = {{42, -6}, {30, -6}, {30, -40}, {12, -40}}, color = {191, 0, 0}));
+  connect(disk.TPV_port1, VacuumShell.port) annotation(
+      Line(points = {{42, -6}, {30, -6}, {30, -40}, {90, -40}}, color = {191, 0, 0}));
   connect(disk.shield2_port1, coolWaterTemp.port) annotation(
       Line(points = {{42, -8}, {30, -8}, {30, -40}, {12, -40}}, color = {191, 0, 0}));
   connect(disk.shield2_port_cond, coolWaterTemp.port) annotation(
       Line(points = {{42, -20}, {30, -20}, {30, -40}, {12, -40}}, color = {191, 0, 0}));
-  connect(disk.TPV_port_cond, coolWaterTemp.port) annotation(
-      Line(points = {{42, -16}, {30, -16}, {30, -40}, {12, -40}}, color = {191, 0, 0}));
+  connect(disk.TPV_port_cond, VacuumShell.port) annotation(
+      Line(points = {{42, -16}, {30, -16}, {30, -40}, {90, -40}}, color = {191, 0, 0}));
   connect(disk.shield1_port_cond, coolWaterTemp.port) annotation(
       Line(points = {{42, -14}, {30, -14}, {30, -40}, {12, -40}}, color = {191, 0, 0}));
   connect(disk.shield1_port2, coolWaterTemp.port) annotation(
       Line(points = {{62, -2}, {72, -2}, {72, -40}, {12, -40}}, color = {191, 0, 0}));
-  connect(disk.TPV_port2, coolWaterTemp.port) annotation(
-      Line(points = {{62, -6}, {72, -6}, {72, -40}, {12, -40}}, color = {191, 0, 0}));
+  connect(disk.TPV_port2, VacuumShell.port) annotation(
+      Line(points = {{62, -6}, {72, -6}, {72, -40}, {90, -40}}, color = {191, 0, 0}));
   connect(disk.shield2_port2, coolWaterTemp.port) annotation(
       Line(points = {{62, -8}, {72, -8}, {72, -40}, {12, -40}}, color = {191, 0, 0}));
-  connect(disk.fuel_port_cond, AtmosphereFuelDisk1.port_a) annotation(
-      Line(points = {{42, -12}, {22, -12}, {22, 16}, {70, 16}, {70, 32}, {64, 32}}, color = {191, 0, 0}));
-  connect(disk.fuel_port2_cond, AtmosphereFuelDisk.port_a) annotation(
-      Line(points = {{62, -12}, {84, -12}, {84, 56}, {64, 56}}, color = {191, 0, 0}));
-  connect(AtmosphereFuelDisk.port_b, FuelPlate.port) annotation(
-      Line(points = {{44, 56}, {28, 56}, {28, 32}, {0, 32}}, color = {191, 0, 0}));
-  connect(AtmosphereFuelDisk1.port_b, FuelPlate.port) annotation(
-      Line(points = {{44, 32}, {0, 32}}, color = {191, 0, 0}));
+  connect(disk.fuel_port_cond, FuelPlate.port) annotation(
+      Line(points = {{42, -12}, {22, -12}, {22, 32}, {0, 32}}, color = {191, 0, 0}));
+  connect(disk.fuel_port2_cond, FuelPlate.port) annotation(
+      Line(points = {{62, -12}, {84, -12}, {84, 32}, {0, 32}}, color = {191, 0, 0}));
   connect(disk.shield1_port2_cond, coolWaterTemp.port) annotation(
       Line(points = {{62, -14}, {72, -14}, {72, -40}, {12, -40}}, color = {191, 0, 0}));
-  connect(disk.TPV_port2_cond, coolWaterTemp.port) annotation(
-      Line(points = {{62, -16}, {72, -16}, {72, -40}, {12, -40}}, color = {191, 0, 0}));
+  connect(disk.TPV_port2_cond, VacuumShell.port) annotation(
+      Line(points = {{62, -16}, {72, -16}, {72, -40}, {90, -40}}, color = {191, 0, 0}));
+  connect(VacuumShell.port, cellHeat.port_a) annotation(
+      Line(points = {{90, -40}, {100, -40}}, color = {191, 0, 0}));
+  connect(cellHeat.port_b, cellTemp.port) annotation(
+      Line(points = {{120, -40}, {140, -40}}, color = {191, 0, 0}));
   connect(disk.shield2_port2_cond, coolWaterTemp.port) annotation(
       Line(points = {{62, -20}, {72, -20}, {72, -40}, {12, -40}}, color = {191, 0, 0}));
     annotation(

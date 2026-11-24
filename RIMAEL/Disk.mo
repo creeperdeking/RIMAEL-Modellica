@@ -5,6 +5,7 @@ model Disk
   // Parameters
   parameter SI.HeatCapacity heat_capacity_section = 6758 "Heat capacity (J/K)";
   parameter SI.Temperature T_start = 293.15 "Start temperature";
+  Real T_mean "Mean of the twelve sector temperatures [K]";
   // External port (environment side) + fraction input
   // Internals
   Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_a fuel_port1 annotation(
@@ -88,6 +89,7 @@ Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_b TPV_port2_cond annotation(
 Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_b shield2_port2_cond annotation(
     Placement(transformation(origin = {120, 78}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {100, -98}, extent = {{-10, -10}, {10, 10}})));
 equation
+  T_mean = (tSens1.T + tSens2.T + tSens3.T + tSens4.T + tSens5.T + tSens6.T + tSens7.T + tSens8.T + tSens9.T + tSens10.T + tSens11.T + tSens12.T)/12;
 // EXACTLY ONE thermal path: p --(port_a)-> rad --(port_b)-> cap
   connect(fuel_port1, twoFaceDiskSection1.fuel_port1) annotation(
     Line(points = {{-130, 284}, {-85, 284}, {-85, 220}, {-40, 220}}, color = {191, 0, 0}));

@@ -12,6 +12,6 @@ simulate(
   method = "dassl",
   tolerance = 1e-6,
   outputFormat = "csv",
-  variableFilter = "time|FuelPlate\\.T"
+  variableFilter = "time|FuelPlate\\.T|VacuumShell\\.T|disk\\.T_mean"
 );
 getErrorString();
