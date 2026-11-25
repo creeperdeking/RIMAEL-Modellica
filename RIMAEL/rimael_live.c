@@ -99,10 +99,12 @@ void rimael_live_exchange(
 
   out = fopen(statePath, "a");
   if (out) {
-    fprintf(out,
-      "%.6f %.8g %.8g %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f\n",
-      simTime, g_power, g_rps, fuelK, shellK, shieldK,
-      s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, angleDeg);
+    /* Section 0 only. The page turns the disk itself and reuses this
+     * temperature for whichever place section 0 is passing. */
+    (void)s1; (void)s2; (void)s3; (void)s4; (void)s5; (void)s6;
+    (void)s7; (void)s8; (void)s9; (void)s10; (void)s11; (void)angleDeg;
+    fprintf(out, "%.6f %.8g %.8g %.6f %.6f %.6f %.6f\n",
+      simTime, g_power, g_rps, fuelK, shellK, shieldK, s0);
     fflush(out);
     fclose(out);
   }
