@@ -34,9 +34,9 @@ model DiskSection
     Placement(transformation(origin = {-120, -102}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {-100, -34}, extent = {{-10, -10}, {10, 10}})));
   FracRadiation fracRad_fuel(Gr_base = Gr_fuel) annotation(
     Placement(transformation(origin = {-3, 107}, extent = {{-15, -15}, {15, 15}})));
-  FracRadiation fracRad_shield1(Gr_base = Gr_shield) annotation(
+  FracRadiation fracRad_shield1(Gr_base = Gr_shield, intoPortA = true) annotation(
     Placement(transformation(origin = {-2, 44}, extent = {{-16, -16}, {16, 16}})));
-  FracRadiation fracRad_shield2(Gr_base = Gr_shield) annotation(
+  FracRadiation fracRad_shield2(Gr_base = Gr_shield, intoPortA = true) annotation(
     Placement(transformation(origin = {-2, -102}, extent = {{-16, -16}, {16, 16}})));
   FracRadiation fracRad_TPV(Gr_base = Gr_tpv) annotation(
     Placement(transformation(origin = {-2, -30}, extent = {{-16, -16}, {16, 16}})));
@@ -72,11 +72,11 @@ public
     Placement(transformation(origin = {85, 171}, extent = {{-19, -19}, {19, 19}})));
   SwitchedThermalConductor conduction_fuel(tSwitch = tSwitch, Goff = G_fuel_gap, Gon = G_fuel_gap) annotation(
     Placement(transformation(origin = {52, 108}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
-  SwitchedThermalConductor conduction_shield(tSwitch = tSwitch, Goff = G_shield, Gon = G_shield) annotation(
+  SwitchedThermalConductor conduction_shield(tSwitch = tSwitch, Goff = G_shield, Gon = G_shield, intoPortA = true) annotation(
     Placement(transformation(origin = {52, 44}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
   SwitchedThermalConductor conduction_TPV(tSwitch = tSwitch, Goff = G_disk_shell, Gon = G_disk_shell) annotation(
     Placement(transformation(origin = {52, -30}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
-  SwitchedThermalConductor conduction_shield2(tSwitch = tSwitch, Goff = G_shield, Gon = G_shield) annotation(
+  SwitchedThermalConductor conduction_shield2(tSwitch = tSwitch, Goff = G_shield, Gon = G_shield, intoPortA = true) annotation(
     Placement(transformation(origin = {52, -102}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
   Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_a fuel_port_cond annotation(
     Placement(transformation(origin = {126, 108}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {100, 56}, extent = {{-10, -10}, {10, 10}})));

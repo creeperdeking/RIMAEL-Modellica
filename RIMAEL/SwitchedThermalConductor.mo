@@ -4,16 +4,20 @@ model SwitchedThermalConductor "Lumped thermal element transporting heat without
   parameter Real tSwitch;
   parameter Real Gon = 5 "W/K";
   parameter Real Goff = 0 "W/K";
+  parameter Boolean intoPortA = false "If true, heat may enter port_a and cannot leave it";
   Modelica.Blocks.Interfaces.RealInput f "Visible/view fraction 0..1" annotation(
     Placement(transformation(extent = {{-10, 90}, {10, 110}}), iconTransformation(extent = {{-10, 90}, {10, 110}})));
 protected
   Real G "W/K";
   Real fclamped;
+  Real Q_raw;
 equation
   fclamped = max(0, min(1, f));
 // switch conductance at tSwitch
   G = if time < tSwitch then Goff else Gon;
-  Q_flow = fclamped*G*dT;
+  Q_raw = fclamped*G*dT;
+  // Q_flow is heat from port_a to port_b. A negative value enters port_a.
+  Q_flow = if intoPortA then min(Q_raw, 0) else Q_raw;
   annotation(
     Icon(coordinateSystem(preserveAspectRatio = true, extent = {{-100, -100}, {100, 100}}), graphics = {Rectangle(extent = {{-90, 70}, {90, -70}}, pattern = LinePattern.None, fillColor = {192, 192, 192}, fillPattern = FillPattern.Backward), Line(points = {{-90, 70}, {-90, -70}}, thickness = 0.5), Line(points = {{90, 70}, {90, -70}}, thickness = 0.5), Text(extent = {{-150, 120}, {150, 80}}, textString = "%name", textColor = {0, 0, 255}), Text(extent = {{-150, -80}, {150, -110}}, textString = "G=%G")}),
     Documentation(info = "<html>

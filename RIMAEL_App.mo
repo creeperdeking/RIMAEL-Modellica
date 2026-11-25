@@ -148,13 +148,17 @@ package RIMAEL
     import Modelica.Units.SI;
     extends Modelica.Thermal.HeatTransfer.Interfaces.Element1D;
     parameter Real Gr_base(min = 0) = 1 "Radiation factor (e.g., ε*A or A/(1/ε1+1/ε2-1))";
+    parameter Boolean intoPortA = false "If true, heat may enter port_a and cannot leave it";
     Modelica.Blocks.Interfaces.RealInput f "Visible/view fraction 0..1" annotation(
       Placement(transformation(extent = {{-10, 90}, {10, 110}}), iconTransformation(extent = {{-10, 90}, {10, 110}})));
   protected
     Real fclamped;
+    Real Q_raw;
   equation
     fclamped = max(0, min(1, f));
-    Q_flow = fclamped*Gr_base*Modelica.Constants.sigma*(port_a.T^4 - port_b.T^4);
+    Q_raw = fclamped*Gr_base*Modelica.Constants.sigma*(port_a.T^4 - port_b.T^4);
+    // Q_flow is heat from port_a to port_b. A negative value enters port_a.
+    Q_flow = if intoPortA then min(Q_raw, 0) else Q_raw;
     annotation(
       Icon(coordinateSystem(extent = {{-100, -100}, {100, 100}})),
       Diagram(coordinateSystem(extent = {{-100, -100}, {100, 100}})),
@@ -166,16 +170,20 @@ package RIMAEL
     parameter Real tSwitch;
     parameter Real Gon = 5 "W/K";
     parameter Real Goff = 0 "W/K";
+    parameter Boolean intoPortA = false "If true, heat may enter port_a and cannot leave it";
     Modelica.Blocks.Interfaces.RealInput f "Visible/view fraction 0..1" annotation(
       Placement(transformation(extent = {{-10, 90}, {10, 110}}), iconTransformation(extent = {{-10, 90}, {10, 110}})));
   protected
     Real G "W/K";
     Real fclamped;
+    Real Q_raw;
   equation
     fclamped = max(0, min(1, f));
   // switch conductance at tSwitch
     G = if time < tSwitch then Goff else Gon;
-    Q_flow = fclamped*G*dT;
+    Q_raw = fclamped*G*dT;
+    // Q_flow is heat from port_a to port_b. A negative value enters port_a.
+    Q_flow = if intoPortA then min(Q_raw, 0) else Q_raw;
     annotation(
       Icon(coordinateSystem(preserveAspectRatio = true, extent = {{-100, -100}, {100, 100}}), graphics = {Rectangle(extent = {{-90, 70}, {90, -70}}, pattern = LinePattern.None, fillColor = {192, 192, 192}, fillPattern = FillPattern.Backward), Line(points = {{-90, 70}, {-90, -70}}, thickness = 0.5), Line(points = {{90, 70}, {90, -70}}, thickness = 0.5), Text(extent = {{-150, 120}, {150, 80}}, textString = "%name", textColor = {0, 0, 255}), Text(extent = {{-150, -80}, {150, -110}}, textString = "G=%G")}),
       Documentation(info = "<html>
@@ -263,9 +271,9 @@ package RIMAEL
       Placement(transformation(origin = {-120, -102}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {-100, -34}, extent = {{-10, -10}, {10, 10}})));
     FracRadiation fracRad_fuel(Gr_base = Gr_fuel) annotation(
       Placement(transformation(origin = {-3, 107}, extent = {{-15, -15}, {15, 15}})));
-    FracRadiation fracRad_shield1(Gr_base = Gr_shield) annotation(
+    FracRadiation fracRad_shield1(Gr_base = Gr_shield, intoPortA = true) annotation(
       Placement(transformation(origin = {-2, 44}, extent = {{-16, -16}, {16, 16}})));
-    FracRadiation fracRad_shield2(Gr_base = Gr_shield) annotation(
+    FracRadiation fracRad_shield2(Gr_base = Gr_shield, intoPortA = true) annotation(
       Placement(transformation(origin = {-2, -102}, extent = {{-16, -16}, {16, 16}})));
     FracRadiation fracRad_TPV(Gr_base = Gr_tpv) annotation(
       Placement(transformation(origin = {-2, -30}, extent = {{-16, -16}, {16, 16}})));
@@ -301,11 +309,11 @@ package RIMAEL
       Placement(transformation(origin = {85, 171}, extent = {{-19, -19}, {19, 19}})));
     SwitchedThermalConductor conduction_fuel(tSwitch = tSwitch, Goff = G_fuel_gap, Gon = G_fuel_gap) annotation(
       Placement(transformation(origin = {52, 108}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
-    SwitchedThermalConductor conduction_shield(tSwitch = tSwitch, Goff = G_shield, Gon = G_shield) annotation(
+    SwitchedThermalConductor conduction_shield(tSwitch = tSwitch, Goff = G_shield, Gon = G_shield, intoPortA = true) annotation(
       Placement(transformation(origin = {52, 44}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
     SwitchedThermalConductor conduction_TPV(tSwitch = tSwitch, Goff = G_disk_shell, Gon = G_disk_shell) annotation(
       Placement(transformation(origin = {52, -30}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
-    SwitchedThermalConductor conduction_shield2(tSwitch = tSwitch, Goff = G_shield, Gon = G_shield) annotation(
+    SwitchedThermalConductor conduction_shield2(tSwitch = tSwitch, Goff = G_shield, Gon = G_shield, intoPortA = true) annotation(
       Placement(transformation(origin = {52, -102}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
     Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_a fuel_port_cond annotation(
       Placement(transformation(origin = {126, 108}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {100, 56}, extent = {{-10, -10}, {10, 10}})));
