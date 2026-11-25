@@ -15,6 +15,7 @@ ORDER = [
     "CircularSegmentOverlapBySections",
     "FracRadiation",
     "SwitchedThermalConductor",
+    "sectorPhi",
     "DiskSection",
     "TwoFaceDiskSection",
     "Disk",
