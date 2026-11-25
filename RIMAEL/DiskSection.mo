@@ -14,6 +14,7 @@ model DiskSection
   outer parameter Real Gr_tpv;
   outer parameter Real G_fuel_gap "Helium conductance of one face fully on the fuel arc [W/K]";
   outer parameter Real G_disk_shell "Helium conductance of one face fully on the TPV arc [W/K]";
+  outer parameter Real G_shield "Helium conductance of one face fully on a shield arc [W/K]";
   // Circuit fractions of the full disk (sum ≈ 1); set from the app geometry.
   outer parameter Real fuel_arc_frac;
   outer parameter Real tpv_arc_frac;
@@ -71,11 +72,11 @@ public
     Placement(transformation(origin = {85, 171}, extent = {{-19, -19}, {19, 19}})));
   SwitchedThermalConductor conduction_fuel(tSwitch = tSwitch, Goff = G_fuel_gap, Gon = G_fuel_gap) annotation(
     Placement(transformation(origin = {52, 108}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
-  SwitchedThermalConductor conduction_shield(tSwitch = tSwitch, Gon = 61.6) annotation(
+  SwitchedThermalConductor conduction_shield(tSwitch = tSwitch, Goff = G_shield, Gon = G_shield) annotation(
     Placement(transformation(origin = {52, 44}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
   SwitchedThermalConductor conduction_TPV(tSwitch = tSwitch, Goff = G_disk_shell, Gon = G_disk_shell) annotation(
     Placement(transformation(origin = {52, -30}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
-  SwitchedThermalConductor conduction_shield2(tSwitch = tSwitch, Gon = 61.6) annotation(
+  SwitchedThermalConductor conduction_shield2(tSwitch = tSwitch, Goff = G_shield, Gon = G_shield) annotation(
     Placement(transformation(origin = {52, -102}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
   Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_a fuel_port_cond annotation(
     Placement(transformation(origin = {126, 108}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {100, 56}, extent = {{-10, -10}, {10, 10}})));
