@@ -1024,7 +1024,7 @@ package RIMAEL
 
   model Reactor
     inner parameter Real Gr_fuel = 1.009 "Fuel-disk radiation factor of one face fully on the fuel arc" annotation(Evaluate = false);
-    inner parameter Real Gr_shield = 0.0;
+    inner parameter Real Gr_shield = 0.0 "Disk-shield radiation factor of one face, shared by both shield arcs" annotation(Evaluate = false);
     inner parameter Real Gr_tpv = 0.156 "Disk-shell radiation factor of one face fully on the TPV arc" annotation(Evaluate = false);
     inner parameter Real G_fuel_gap = 61.6 "Helium conductance of one face fully on the fuel arc [W/K]" annotation(Evaluate = false);
     inner parameter Real G_disk_shell = 61.6 "Helium conductance of one face fully on the TPV arc [W/K]" annotation(Evaluate = false);
