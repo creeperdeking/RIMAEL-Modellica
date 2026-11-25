@@ -16,7 +16,7 @@ model Reactor
   inner parameter Real P0 = 383771 "Stationary fuel heating power (W); overridden from app Thermal" annotation(Evaluate = false);
   inner parameter Real tShutdown = 240 "s";
   inner parameter Real eps = 1e-6 "Avoid singularity at tau=0 (hours)";
-  inner parameter Real rpsDisk = 0.2 "Rotation per second disks";
+  inner parameter Real rpsDisk = 0.2 "Disk speed before shutdown [rev/s]" annotation(Evaluate = false);
   inner Real rotRPS_common "rev/s";
   Modelica.Thermal.HeatTransfer.Components.HeatCapacitor FuelPlate(C = 35534, T(start = 1523.15)) annotation(
     Placement(transformation(origin = {0, 46}, extent = {{-14, -14}, {14, 14}})));
