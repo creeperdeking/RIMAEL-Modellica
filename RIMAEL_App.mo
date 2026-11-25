@@ -1032,6 +1032,36 @@ package RIMAEL
     Q_flow = area_cm2*absorbed.y[1];
   end AirbridgeAbsorption;
 
+  impure function liveExchange
+    "Read reactor power and disk speed, and record temperatures, once per live sample."
+    input String controlPath;
+    input String statePath;
+    input Real simTime;
+    input Real fallbackPower;
+    input Real fallbackRps;
+    input Real enabled;
+    input Real fuelK;
+    input Real shellK;
+    input Real shieldK;
+    input Real s0;
+    input Real s1;
+    input Real s2;
+    input Real s3;
+    input Real s4;
+    input Real s5;
+    input Real s6;
+    input Real s7;
+    input Real s8;
+    input Real s9;
+    input Real s10;
+    input Real s11;
+    output Real powerW;
+    output Real rps;
+    output Real stopReq;
+    external "C" rimael_live_exchange(controlPath, statePath, simTime, fallbackPower, fallbackRps, enabled, fuelK, shellK, shieldK, s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, powerW, rps, stopReq) annotation(
+      Include = "#include \"../RIMAEL/rimael_live.c\"");
+  end liveExchange;
+
   model Reactor
     inner parameter Real Gr_fuel = 1.009 "Fuel-disk radiation factor of one face fully on the fuel arc" annotation(Evaluate = false);
     inner parameter Real Gr_shield = 0.0 "Disk-shield radiation factor of one face, shared by both shield arcs" annotation(Evaluate = false);
@@ -1050,6 +1080,13 @@ package RIMAEL
     inner parameter Real tShutdown = 240 "s";
     inner parameter Real eps = 1e-6 "Avoid singularity at tau=0 (hours)";
     inner parameter Real rpsDisk = 0.2 "Disk speed before shutdown [rev/s]" annotation(Evaluate = false);
+    // Batch runs leave liveControl false and liveStepS huge, so the exchange
+    // runs once at t = 0 and returns without sleeping. A live session overrides both.
+    parameter Boolean liveControl = false "Power and speed come from the live control file" annotation(Evaluate = false);
+    parameter Real liveStepS = 1e12 "Live communication step [s]" annotation(Evaluate = false);
+    discrete Real P_live(start = P0, fixed = true);
+    discrete Real rps_live(start = rpsDisk, fixed = true);
+    discrete Real stop_live(start = 0, fixed = true);
     inner Real rotRPS_common "rev/s";
     Modelica.Thermal.HeatTransfer.Components.HeatCapacitor FuelPlate(C = 35534, T(start = 1523.15)) annotation(
       Placement(transformation(origin = {0, 46}, extent = {{-14, -14}, {14, 14}})));
@@ -1065,12 +1102,18 @@ package RIMAEL
       Placement(transformation(origin = {52, -10}, extent = {{-10, -10}, {10, 10}})));
     Modelica.Thermal.HeatTransfer.Sources.PrescribedHeatFlow prescribedHeatFlow annotation(
       Placement(transformation(origin = {-64, 32}, extent = {{-10, -10}, {10, 10}})));
-    Modelica.Blocks.Sources.RealExpression Qexpr(y = if time < tShutdown then P0 else 0.0128*P0*(max((time - tShutdown)/3600, eps)^(-0.2) - (7200 + max((time - tShutdown)/3600, eps))^(-0.2))) annotation(
+    Modelica.Blocks.Sources.RealExpression Qexpr(y = if liveControl then P_live elseif time < tShutdown then P0 else 0.0128*P0*(max((time - tShutdown)/3600, eps)^(-0.2) - (7200 + max((time - tShutdown)/3600, eps))^(-0.2))) annotation(
       Placement(transformation(origin = {-102, 32}, extent = {{-10, -10}, {10, 10}})));
-    Modelica.Blocks.Sources.RealExpression rotationSpeed(y = if time < tShutdown then rpsDisk else 0) annotation(
+    Modelica.Blocks.Sources.RealExpression rotationSpeed(y = if liveControl then rps_live elseif time < tShutdown then rpsDisk else 0) annotation(
       Placement(transformation(origin = {-102, 8}, extent = {{-10, -10}, {10, 10}})));
   equation
     rotRPS_common = rotationSpeed.y;
+    when sample(0, liveStepS) then
+      (P_live, rps_live, stop_live) = liveExchange("live_control.txt", "live_state.txt", time, P0, rpsDisk, if liveControl then 1 else 0, FuelPlate.T, VacuumShell.T, Shield.T, disk.T_section[1], disk.T_section[2], disk.T_section[3], disk.T_section[4], disk.T_section[5], disk.T_section[6], disk.T_section[7], disk.T_section[8], disk.T_section[9], disk.T_section[10], disk.T_section[11], disk.T_section[12]);
+    end when;
+    when stop_live > 0.5 then
+      terminate("Live control stopped");
+    end when;
     connect(prescribedHeatFlow.port, FuelPlate.port) annotation(
       Line(points = {{-54, 32}, {0, 32}}, color = {191, 0, 0}));
     connect(Qexpr.y, prescribedHeatFlow.Q_flow) annotation(
