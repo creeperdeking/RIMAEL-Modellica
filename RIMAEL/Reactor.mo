@@ -25,6 +25,7 @@ model Reactor
   discrete Real rps_live(start = rpsDisk, fixed = true);
   discrete Real stop_live(start = 0, fixed = true);
   inner Real rotRPS_common "rev/s";
+  Real diskAngle_deg "Section-window rotation [deg], same as CircularSegmentOverlapDeg.theta_deg";
   Modelica.Thermal.HeatTransfer.Components.HeatCapacitor FuelPlate(C = 35534, T(start = 1523.15)) annotation(
     Placement(transformation(origin = {0, 46}, extent = {{-14, -14}, {14, 14}})));
   Modelica.Thermal.HeatTransfer.Components.HeatCapacitor Shield(C = 1e5, T(start = 1373.15)) annotation(
@@ -45,8 +46,9 @@ model Reactor
     Placement(transformation(origin = {-102, 8}, extent = {{-10, -10}, {10, 10}})));
 equation
   rotRPS_common = rotationSpeed.y;
+  diskAngle_deg = mod360(360 * rotRPS_common * time);
   when sample(0, liveStepS) then
-    (P_live, rps_live, stop_live) = liveExchange("live_control.txt", "live_state.txt", time, P0, rpsDisk, if liveControl then 1 else 0, FuelPlate.T, VacuumShell.T, Shield.T, disk.T_section[1], disk.T_section[2], disk.T_section[3], disk.T_section[4], disk.T_section[5], disk.T_section[6], disk.T_section[7], disk.T_section[8], disk.T_section[9], disk.T_section[10], disk.T_section[11], disk.T_section[12]);
+    (P_live, rps_live, stop_live) = liveExchange("live_control.txt", "live_state.txt", time, P0, rpsDisk, if liveControl then 1 else 0, FuelPlate.T, VacuumShell.T, Shield.T, disk.T_section[1], disk.T_section[2], disk.T_section[3], disk.T_section[4], disk.T_section[5], disk.T_section[6], disk.T_section[7], disk.T_section[8], disk.T_section[9], disk.T_section[10], disk.T_section[11], disk.T_section[12], diskAngle_deg);
   end when;
   when stop_live > 0.5 then
     terminate("Live control stopped");

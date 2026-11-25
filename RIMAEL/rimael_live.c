@@ -64,6 +64,7 @@ void rimael_live_exchange(
   double shieldK,
   double s0, double s1, double s2, double s3, double s4, double s5,
   double s6, double s7, double s8, double s9, double s10, double s11,
+  double angleDeg,
   double* powerW,
   double* rps,
   double* stopReq
@@ -99,9 +100,9 @@ void rimael_live_exchange(
   out = fopen(statePath, "a");
   if (out) {
     fprintf(out,
-      "%.6f %.8g %.8g %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f\n",
+      "%.6f %.8g %.8g %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f\n",
       simTime, g_power, g_rps, fuelK, shellK, shieldK,
-      s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11);
+      s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, angleDeg);
     fflush(out);
     fclose(out);
   }
