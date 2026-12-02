@@ -5,14 +5,14 @@ model SwitchedThermalConductor "Lumped thermal element transporting heat without
   parameter Real Gon = 5 "W/K";
   parameter Real Goff = 0 "W/K";
   parameter Boolean intoPortA = false "If true, heat may enter port_a and cannot leave it";
-  Modelica.Blocks.Interfaces.RealInput f "Visible/view fraction 0..1" annotation(
+  Modelica.Blocks.Interfaces.RealInput f "View fraction. Above 1 is a full-view duty-cycle gain" annotation(
     Placement(transformation(extent = {{-10, 90}, {10, 110}}), iconTransformation(extent = {{-10, 90}, {10, 110}})));
 protected
   Real G "W/K";
   Real fclamped;
   Real Q_raw;
 equation
-  fclamped = max(0, min(1, f));
+  fclamped = max(0, f);
 // switch conductance at tSwitch
   G = if time < tSwitch then Goff else Gon;
   Q_raw = fclamped*G*dT;
