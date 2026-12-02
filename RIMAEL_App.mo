@@ -9,15 +9,6 @@ package RIMAEL
     y_deg := x_deg - CIRCLE*floor(x_deg/CIRCLE);
   end mod360;
 
-  function mod2pi
-    input Real x;
-    output Real y;
-  protected
-    Real twoPi = 2*Modelica.Constants.pi;
-  algorithm
-    y := x - twoPi*floor(x/twoPi);
-  end mod2pi;
-
   function overlapInterval
     input Real a;
     input Real b;
@@ -116,83 +107,32 @@ package RIMAEL
       Icon(coordinateSystem(extent = {{-100, -100}, {100, 100}}), graphics = {Rectangle(extent = {{-80, 40}, {80, -40}}, lineColor = {0, 0, 0}), Text(extent = {{-78, 60}, {78, 90}}, textString = "Arc Overlap (deg)"), Ellipse(extent = {{-40, 20}, {40, -20}}), Line(points = {{-80, 0}, {80, 0}}), Line(points = {{0, -40}, {0, 40}})}));
   end CircularSegmentOverlapDeg;
 
-  block CircularSegmentOverlapBySections
-    // --- Parameters (discrete section interface) ---
-    parameter Integer N(min = 1) = 8 "Total number of equal sections on the disc";
-    parameter Integer sS1(min = 1) = 1 "Static segment start section index (1..N)";
-    parameter Integer Ls1(min = 1) = 2 "Static segment length in sections (0..N)";
-    parameter Integer sM(min = 1) = 2 "Mobile segment start section index (1..N)";
-    parameter Integer Lm(min = 1) = 3 "Mobile segment length in sections (0..N)";
-    input Real rotRPS = 0.10 "Mobile rotation speed (rev/s; can be negative)";
-    // --- Outputs ---
-    Modelica.Blocks.Interfaces.RealOutput frac "Overlap as a fraction of the MOBILE segment length (0..1)" annotation(
-      Placement(transformation(extent = {{90, -10}, {110, 10}}), iconTransformation(extent = {{90, -10}, {110, 10}})));
-    // --- Internal parameterization in degrees ---
-  protected
-    parameter Real delta = 360.0/N "Section width (deg)";
-    // Map section indices/lengths to arc bounds in degrees
-    parameter Real ss1a_deg = (sS1 - 1)*delta;
-    parameter Real ss1b_deg = ss1a_deg + Ls1*delta;
-    // Note: If Lm == N (full disk), CircularSegmentOverlapDeg would see a
-    // 0-length arc via mod360. We subtract a tiny epsilon to avoid degeneracy.
-    parameter Real eps = 1e-9;
-    parameter Real ms1a_deg = (sM - 1)*delta;
-    parameter Real ms1b_deg = ms1a_deg + (if Lm == N then (Lm*delta - eps) else Lm*delta);
-    // Encapsulated degree-based overlap block
-    CircularSegmentOverlapDeg ovl(ss1a_deg = ss1a_deg, ss1b_deg = ss1b_deg, ms1a_deg = ms1a_deg, ms1b_deg = ms1b_deg, rotRPS = rotRPS) annotation(
-      Placement(transformation(origin = {-16, -8}, extent = {{-36, -18}, {36, 18}})));
-  equation
-    connect(ovl.frac, frac);
-  // Basic range checks (evaluated at runtime)
-    assert(sS1 >= 1 and sS1 <= N, "sS1 out of range 1..N");
-    assert(sM >= 1 and sM <= N, "sM out of range 1..N");
-    assert(Ls1 >= 1 and Ls1 <= N, "Ls1 must be 0..N");
-    assert(Lm >= 1 and Lm <= N, "Lm must be 0..N");
-    annotation(
-      Icon(coordinateSystem(extent = {{-100, -100}, {100, 100}}), graphics = {Rectangle(extent = {{-80, 40}, {80, -40}}, lineColor = {0, 0, 0}), Text(extent = {{-78, 60}, {78, 90}}, textString = "Arc Overlap (sections)"), Ellipse(extent = {{-40, 20}, {40, -20}}), Line(points = {{-80, 0}, {80, 0}}), Line(points = {{0, -40}, {0, 40}})}),
-      Diagram(coordinateSystem(extent = {{-100, -100}, {100, 100}}), graphics = {Text(extent = {{-98, 84}, {98, 98}}, textString = "Overlap of rotating vs static arc from section indices")}));
-  end CircularSegmentOverlapBySections;
-
   model FracRadiation
-    import Modelica.Units.SI;
     extends Modelica.Thermal.HeatTransfer.Interfaces.Element1D;
     parameter Real Gr_base(min = 0) = 1 "Radiation factor (e.g., ε*A or A/(1/ε1+1/ε2-1))";
-    parameter Boolean intoPortA = false "If true, heat may enter port_a and cannot leave it";
     Modelica.Blocks.Interfaces.RealInput f "View fraction. Above 1 is a full-view duty-cycle gain" annotation(
       Placement(transformation(extent = {{-10, 90}, {10, 110}}), iconTransformation(extent = {{-10, 90}, {10, 110}})));
   protected
     Real fclamped;
-    Real Q_raw;
   equation
     fclamped = max(0, f);
-    Q_raw = fclamped*Gr_base*Modelica.Constants.sigma*(port_a.T^4 - port_b.T^4);
-    // Q_flow is heat from port_a to port_b. A negative value enters port_a.
-    Q_flow = if intoPortA then min(Q_raw, 0) else Q_raw;
+    Q_flow = fclamped*Gr_base*Modelica.Constants.sigma*(port_a.T^4 - port_b.T^4);
     annotation(
       Icon(coordinateSystem(extent = {{-100, -100}, {100, 100}})),
       Diagram(coordinateSystem(extent = {{-100, -100}, {100, 100}})),
       experiment(StartTime = 0, StopTime = 1, Tolerance = 1e-06, Interval = 0.002));
   end FracRadiation;
 
-  model SwitchedThermalConductor "Lumped thermal element transporting heat without storing it"
+  model SwitchedThermalConductor "Conductance scaled by a view fraction, without storing heat"
     extends Modelica.Thermal.HeatTransfer.Interfaces.Element1D;
-    parameter Real tSwitch;
-    parameter Real Gon = 5 "W/K";
-    parameter Real Goff = 0 "W/K";
-    parameter Boolean intoPortA = false "If true, heat may enter port_a and cannot leave it";
+    parameter Real G = 5 "Thermal conductance [W/K]";
     Modelica.Blocks.Interfaces.RealInput f "View fraction. Above 1 is a full-view duty-cycle gain" annotation(
       Placement(transformation(extent = {{-10, 90}, {10, 110}}), iconTransformation(extent = {{-10, 90}, {10, 110}})));
   protected
-    Real G "W/K";
     Real fclamped;
-    Real Q_raw;
   equation
     fclamped = max(0, f);
-  // switch conductance at tSwitch
-    G = if time < tSwitch then Goff else Gon;
-    Q_raw = fclamped*G*dT;
-    // Q_flow is heat from port_a to port_b. A negative value enters port_a.
-    Q_flow = if intoPortA then min(Q_raw, 0) else Q_raw;
+    Q_flow = fclamped*G*dT;
     annotation(
       Icon(coordinateSystem(preserveAspectRatio = true, extent = {{-100, -100}, {100, 100}}), graphics = {Rectangle(extent = {{-90, 70}, {90, -70}}, pattern = LinePattern.None, fillColor = {192, 192, 192}, fillPattern = FillPattern.Backward), Line(points = {{-90, 70}, {-90, -70}}, thickness = 0.5), Line(points = {{90, 70}, {90, -70}}, thickness = 0.5), Text(extent = {{-150, 120}, {150, 80}}, textString = "%name", textColor = {0, 0, 255}), Text(extent = {{-150, -80}, {150, -110}}, textString = "G=%G")}),
       Documentation(info = "<html>
@@ -247,7 +187,6 @@ package RIMAEL
 
   model DiskSection
     import Modelica.Units.SI;
-    parameter Real tSwitch;
     // Parameters
     parameter SI.HeatCapacity C = 6758 "Heat capacity (J/K)";
     parameter SI.Temperature T_start = 293.15 "Start temperature";
@@ -319,13 +258,13 @@ package RIMAEL
       Placement(transformation(origin = {-63, 65}, extent = {{-15, -15}, {15, 15}})));
     Modelica.Thermal.HeatTransfer.Components.HeatCapacitor disk_section_heatCapacitor(C = C, T(start = T_start)) annotation(
       Placement(transformation(origin = {85, 171}, extent = {{-19, -19}, {19, 19}})));
-    SwitchedThermalConductor conduction_fuel(tSwitch = tSwitch, Goff = G_fuel_gap, Gon = G_fuel_gap) annotation(
+    SwitchedThermalConductor conduction_fuel(G = G_fuel_gap) annotation(
       Placement(transformation(origin = {52, 108}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
-    SwitchedThermalConductor conduction_shield(tSwitch = tSwitch, Goff = G_shield, Gon = G_shield) annotation(
+    SwitchedThermalConductor conduction_shield(G = G_shield) annotation(
       Placement(transformation(origin = {52, 44}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
-    SwitchedThermalConductor conduction_TPV(tSwitch = tSwitch, Goff = G_disk_shell, Gon = G_disk_shell) annotation(
+    SwitchedThermalConductor conduction_TPV(G = G_disk_shell) annotation(
       Placement(transformation(origin = {52, -30}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
-    SwitchedThermalConductor conduction_shield2(tSwitch = tSwitch, Goff = G_shield, Gon = G_shield) annotation(
+    SwitchedThermalConductor conduction_shield2(G = G_shield) annotation(
       Placement(transformation(origin = {52, -102}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
     Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_a fuel_port_cond annotation(
       Placement(transformation(origin = {126, 108}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {100, 56}, extent = {{-10, -10}, {10, 10}})));
@@ -395,7 +334,6 @@ package RIMAEL
 
   model TwoFaceDiskSection
     import Modelica.Units.SI;
-    parameter Real tSwitch;
     // Parameters
     parameter SI.HeatCapacity C = 6758 "Heat capacity (J/K)";
     parameter SI.Temperature T_start = 293.15 "Start temperature";
@@ -416,9 +354,9 @@ package RIMAEL
       Placement(transformation(origin = {-120, 82}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {-102, 42}, extent = {{-10, -10}, {10, 10}})));
     Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_a shield2_port1 annotation(
       Placement(transformation(origin = {-120, 64}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {-102, 14}, extent = {{-10, -10}, {10, 10}})));
-    DiskSection diskSection1(tSwitch = tSwitch, C = C_each, T_start = T_start, section_num = section_num) annotation(
+    DiskSection diskSection1(C = C_each, T_start = T_start, section_num = section_num) annotation(
       Placement(transformation(origin = {-51, 107}, extent = {{-19, -19}, {19, 19}})));
-    DiskSection diskSection2(tSwitch = tSwitch, C = C_each, T_start = T_start, section_num = section_num) annotation(
+    DiskSection diskSection2(C = C_each, T_start = T_start, section_num = section_num) annotation(
       Placement(transformation(origin = {-51, -9}, extent = {{-19, -19}, {19, 19}})));
     Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_b fuel_port2 annotation(
       Placement(transformation(origin = {-120, 2}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {100, 98}, extent = {{-10, -10}, {10, 10}})));
@@ -495,7 +433,6 @@ package RIMAEL
 
   model Disk
     import Modelica.Units.SI;
-    parameter Real tSwitch;
     // Parameters
     parameter SI.HeatCapacity heat_capacity_section = 6758 "Heat capacity (J/K)";
     parameter SI.Temperature T_start = 293.15 "Start temperature";
@@ -520,29 +457,29 @@ package RIMAEL
       Placement(transformation(origin = {116, 238}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {100, 42}, extent = {{-10, -10}, {10, 10}})));
     Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_b shield2_port2 annotation(
       Placement(transformation(origin = {116, 220}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {100, 14}, extent = {{-10, -10}, {10, 10}})));
-    TwoFaceDiskSection twoFaceDiskSection1(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 1) annotation(
+    TwoFaceDiskSection twoFaceDiskSection1(C = heat_capacity_section, T_start = T_start, section_num = 1) annotation(
       Placement(transformation(origin = {-16, 196}, extent = {{-24, -24}, {24, 24}})));
-    TwoFaceDiskSection twoFaceDiskSection2(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 2) annotation(
+    TwoFaceDiskSection twoFaceDiskSection2(C = heat_capacity_section, T_start = T_start, section_num = 2) annotation(
       Placement(transformation(origin = {-16, 142}, extent = {{-24, -24}, {24, 24}})));
-    TwoFaceDiskSection twoFaceDiskSection3(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 3) annotation(
+    TwoFaceDiskSection twoFaceDiskSection3(C = heat_capacity_section, T_start = T_start, section_num = 3) annotation(
       Placement(transformation(origin = {-16, 88}, extent = {{-24, -24}, {24, 24}})));
-    TwoFaceDiskSection twoFaceDiskSection4(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 4) annotation(
+    TwoFaceDiskSection twoFaceDiskSection4(C = heat_capacity_section, T_start = T_start, section_num = 4) annotation(
       Placement(transformation(origin = {-16, 34}, extent = {{-24, -24}, {24, 24}})));
-    TwoFaceDiskSection twoFaceDiskSection5(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 5) annotation(
+    TwoFaceDiskSection twoFaceDiskSection5(C = heat_capacity_section, T_start = T_start, section_num = 5) annotation(
       Placement(transformation(origin = {-16, -20}, extent = {{-24, -24}, {24, 24}})));
-    TwoFaceDiskSection twoFaceDiskSection6(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 6) annotation(
+    TwoFaceDiskSection twoFaceDiskSection6(C = heat_capacity_section, T_start = T_start, section_num = 6) annotation(
       Placement(transformation(origin = {-16, -74}, extent = {{-24, -24}, {24, 24}})));
-    TwoFaceDiskSection twoFaceDiskSection7(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 7) annotation(
+    TwoFaceDiskSection twoFaceDiskSection7(C = heat_capacity_section, T_start = T_start, section_num = 7) annotation(
       Placement(transformation(origin = {-16, -128}, extent = {{-24, -24}, {24, 24}})));
-    TwoFaceDiskSection twoFaceDiskSection8(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 8) annotation(
+    TwoFaceDiskSection twoFaceDiskSection8(C = heat_capacity_section, T_start = T_start, section_num = 8) annotation(
       Placement(transformation(origin = {-16, -182}, extent = {{-24, -24}, {24, 24}})));
-    TwoFaceDiskSection twoFaceDiskSection9(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 9) annotation(
+    TwoFaceDiskSection twoFaceDiskSection9(C = heat_capacity_section, T_start = T_start, section_num = 9) annotation(
       Placement(transformation(origin = {-16, -236}, extent = {{-24, -24}, {24, 24}})));
-    TwoFaceDiskSection twoFaceDiskSection10(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 10) annotation(
+    TwoFaceDiskSection twoFaceDiskSection10(C = heat_capacity_section, T_start = T_start, section_num = 10) annotation(
       Placement(transformation(origin = {-16, -290}, extent = {{-24, -24}, {24, 24}})));
-    TwoFaceDiskSection twoFaceDiskSection11(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 11) annotation(
+    TwoFaceDiskSection twoFaceDiskSection11(C = heat_capacity_section, T_start = T_start, section_num = 11) annotation(
       Placement(transformation(origin = {-16, -344}, extent = {{-24, -24}, {24, 24}})));
-    TwoFaceDiskSection twoFaceDiskSection12(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 12) annotation(
+    TwoFaceDiskSection twoFaceDiskSection12(C = heat_capacity_section, T_start = T_start, section_num = 12) annotation(
       Placement(transformation(origin = {-16, -398}, extent = {{-24, -24}, {24, 24}})));
     Modelica.Thermal.HeatTransfer.Sensors.TemperatureSensor tSens1 annotation(
       Placement(transformation(origin = {92, 182}, extent = {{-14, -14}, {14, 14}})));
@@ -1003,27 +940,6 @@ package RIMAEL
       Diagram(coordinateSystem(extent = {{-140, 300}, {140, -420}})));
   end Disk;
 
-  model GapAtmosphere
-    "Simple fuel-disk gap after shutdown (no Buildings; for app runner)."
-    parameter Real tSwitch;
-    RIMAEL.SwitchedThermalConductor FuelGapConductor(Goff = 0, Gon = 61.6, tSwitch = tSwitch) annotation(
-      Placement(transformation(origin = {0, 0}, extent = {{-10, -10}, {10, 10}})));
-    Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_a port_a annotation(
-      Placement(transformation(extent = {{-110, -10}, {-90, 10}}), iconTransformation(extent = {{-110, -10}, {-90, 10}})));
-    Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_b port_b annotation(
-      Placement(transformation(extent = {{90, -10}, {110, 10}}), iconTransformation(extent = {{90, -10}, {110, 10}})));
-    Modelica.Blocks.Sources.RealExpression fractionalConductance(y = 1) annotation(
-      Placement(transformation(extent = {{-40, 20}, {-20, 40}})));
-  equation
-    connect(fractionalConductance.y, FuelGapConductor.f);
-    connect(FuelGapConductor.port_a, port_b);
-    connect(FuelGapConductor.port_b, port_a);
-    annotation(
-      Icon(coordinateSystem(preserveAspectRatio = false, extent = {{-100, -100}, {100, 100}}), graphics = {
-        Ellipse(extent = {{-100, 100}, {100, -100}}, lineColor = {0, 0, 0}, fillColor = {170, 213, 255}, fillPattern = FillPattern.Solid),
-        Text(extent = {{-80, 20}, {80, -20}}, textString = "Gap")}));
-  end GapAtmosphere;
-
   model AirbridgeAbsorption
     "Heat flow from the vacuum shell into the air-bridge cells.
      The table is absorbed flux versus shell temperature, from the same spectral integral as the thermodynamics tab."
@@ -1112,7 +1028,7 @@ package RIMAEL
       Placement(transformation(origin = {130, -40}, extent = {{-10, -10}, {10, 10}})));
     AirbridgeAbsorption cellHeat annotation(
       Placement(transformation(origin = {110, -40}, extent = {{-10, -10}, {10, 10}})));
-    Disk disk(tSwitch = tShutdown, heat_capacity_section = 23569, T_start = 1373.15) annotation(
+    Disk disk(heat_capacity_section = 23569, T_start = 1373.15) annotation(
       Placement(transformation(origin = {52, -10}, extent = {{-10, -10}, {10, 10}})));
     Modelica.Thermal.HeatTransfer.Sources.PrescribedHeatFlow prescribedHeatFlow annotation(
       Placement(transformation(origin = {-64, 32}, extent = {{-10, -10}, {10, 10}})));

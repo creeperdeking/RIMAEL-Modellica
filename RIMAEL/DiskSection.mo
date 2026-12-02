@@ -1,7 +1,6 @@
 within RIMAEL;
 model DiskSection
   import Modelica.Units.SI;
-  parameter Real tSwitch;
   // Parameters
   parameter SI.HeatCapacity C = 6758 "Heat capacity (J/K)";
   parameter SI.Temperature T_start = 293.15 "Start temperature";
@@ -73,13 +72,13 @@ public
     Placement(transformation(origin = {-63, 65}, extent = {{-15, -15}, {15, 15}})));
   Modelica.Thermal.HeatTransfer.Components.HeatCapacitor disk_section_heatCapacitor(C = C, T(start = T_start)) annotation(
     Placement(transformation(origin = {85, 171}, extent = {{-19, -19}, {19, 19}})));
-  SwitchedThermalConductor conduction_fuel(tSwitch = tSwitch, Goff = G_fuel_gap, Gon = G_fuel_gap) annotation(
+  SwitchedThermalConductor conduction_fuel(G = G_fuel_gap) annotation(
     Placement(transformation(origin = {52, 108}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
-  SwitchedThermalConductor conduction_shield(tSwitch = tSwitch, Goff = G_shield, Gon = G_shield) annotation(
+  SwitchedThermalConductor conduction_shield(G = G_shield) annotation(
     Placement(transformation(origin = {52, 44}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
-  SwitchedThermalConductor conduction_TPV(tSwitch = tSwitch, Goff = G_disk_shell, Gon = G_disk_shell) annotation(
+  SwitchedThermalConductor conduction_TPV(G = G_disk_shell) annotation(
     Placement(transformation(origin = {52, -30}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
-  SwitchedThermalConductor conduction_shield2(tSwitch = tSwitch, Goff = G_shield, Gon = G_shield) annotation(
+  SwitchedThermalConductor conduction_shield2(G = G_shield) annotation(
     Placement(transformation(origin = {52, -102}, extent = {{10, -10}, {-10, 10}}, rotation = -0)));
   Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_a fuel_port_cond annotation(
     Placement(transformation(origin = {126, 108}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {100, 56}, extent = {{-10, -10}, {10, 10}})));
