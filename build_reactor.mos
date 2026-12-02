@@ -1,0 +1,8 @@
+// Auto-generated — do not edit
+cd("work");
+loadModel(Modelica);
+getErrorString();
+loadFile("../RIMAEL_App.mo");
+getErrorString();
+buildModel(RIMAEL.Reactor);
+getErrorString();

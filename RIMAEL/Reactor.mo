@@ -14,16 +14,17 @@ model Reactor
   inner parameter Real shield1_arc_frac(min = 0, max = 1) = 2/12 "Shield-1 arc / 2π" annotation(Evaluate = false);
   inner parameter Real shield2_arc_frac(min = 0, max = 1) = 2/12 "Shield-2 arc / 2π" annotation(Evaluate = false);
   inner parameter Real P0 = 383771 "Stationary fuel heating power (W); overridden from app Thermal" annotation(Evaluate = false);
-  inner parameter Real tShutdown = 240 "s";
   inner parameter Real eps = 1e-6 "Avoid singularity at tau=0 (hours)";
-  inner parameter Real rpsDisk = 0.2 "Disk speed before shutdown [rev/s]" annotation(Evaluate = false);
+  inner parameter Real rpsDisk = 0.2 "Disk speed [rev/s]" annotation(Evaluate = false);
   // Batch runs leave liveControl false and liveStepS huge, so the exchange
   // runs once at t = 0 and returns without sleeping. A live session overrides both.
   parameter Boolean liveControl = false "Power and speed come from the live control file" annotation(Evaluate = false);
   parameter Real liveStepS = 1e12 "Live communication step [s]" annotation(Evaluate = false);
   parameter Real P_cmd0 = 0 "Live power command at t = 0 [W]. Zero means a shutdown at t = 0" annotation(Evaluate = false);
   discrete Real P_live(start = P_cmd0, fixed = true);
-  discrete Real tOff(start = 0, fixed = true) "Time the live command became zero [s]";
+  discrete Real tOff(start = -1, fixed = true) "Time base of the live decay curve [s]";
+  discrete Real P_ref(start = 0, fixed = true) "Fission power the decay tail is carrying [W]";
+  discrete Real Q_fuel(start = P_cmd0, fixed = true) "Fission plus decay heat [W]";
   discrete Real rps_live(start = rpsDisk, fixed = true);
   discrete Real stop_live(start = 0, fixed = true);
   inner Real rotRPS_common "rev/s";
@@ -42,15 +43,15 @@ model Reactor
     Placement(transformation(origin = {52, -10}, extent = {{-10, -10}, {10, 10}})));
   Modelica.Thermal.HeatTransfer.Sources.PrescribedHeatFlow prescribedHeatFlow annotation(
     Placement(transformation(origin = {-64, 32}, extent = {{-10, -10}, {10, 10}})));
-  Modelica.Blocks.Sources.RealExpression Qexpr(y = if not liveControl then (if time < tShutdown then P0 else decayPower(P0, tShutdown, time, eps)) elseif P_live > 0 then P_live else decayPower(P0, tOff, time, eps)) annotation(
+  Modelica.Blocks.Sources.RealExpression Qexpr(y = if not liveControl then P0 else Q_fuel) annotation(
     Placement(transformation(origin = {-102, 32}, extent = {{-10, -10}, {10, 10}})));
-  Modelica.Blocks.Sources.RealExpression rotationSpeed(y = if liveControl then rps_live elseif time < tShutdown then rpsDisk else 0) annotation(
+  Modelica.Blocks.Sources.RealExpression rotationSpeed(y = if liveControl then rps_live else rpsDisk) annotation(
     Placement(transformation(origin = {-102, 8}, extent = {{-10, -10}, {10, 10}})));
 equation
   rotRPS_common = rotationSpeed.y;
   diskAngle_deg = mod360(360 * rotRPS_common * time);
   when sample(0, liveStepS) then
-    (P_live, rps_live, stop_live, tOff) = liveStep("live_control.txt", "live_state.txt", time, P0, rpsDisk, if liveControl then 1 else 0, FuelPlate.T, VacuumShell.T, Shield.T, disk.T_section[1], disk.T_section[2], disk.T_section[3], disk.T_section[4], disk.T_section[5], disk.T_section[6], disk.T_section[7], disk.T_section[8], disk.T_section[9], disk.T_section[10], disk.T_section[11], disk.T_section[12], pre(tOff), pre(P_live), eps);
+    (P_live, rps_live, stop_live, tOff, P_ref, Q_fuel) = liveStep("live_control.txt", "live_state.txt", time, P0, rpsDisk, if liveControl then 1 else 0, FuelPlate.T, VacuumShell.T, Shield.T, disk.T_section[1], disk.T_section[2], disk.T_section[3], disk.T_section[4], disk.T_section[5], disk.T_section[6], disk.T_section[7], disk.T_section[8], disk.T_section[9], disk.T_section[10], disk.T_section[11], disk.T_section[12], pre(tOff), pre(P_live), pre(P_ref), eps);
   end when;
   when stop_live > 0.5 then
     terminate("Live control stopped");

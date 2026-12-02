@@ -1,6 +1,6 @@
 within RIMAEL;
 impure function liveStep
-  "One live sample. A command of 0 is a shutdown, and the fuel power is decay heat."
+  "One live sample. Fission is the command; decay heat is always added."
   input String controlPath;
   input String statePath;
   input Real simTime;
@@ -24,34 +24,52 @@ impure function liveStep
   input Real s11;
   input Real tOff;
   input Real pCmdPrev;
+  input Real pRef "Fission power the decay tail is still carrying [W]";
   input Real eps;
   output Real powerCmd;
   output Real rpsOut;
   output Real stopReq;
   output Real tOffOut;
+  output Real pRefOut;
+  output Real qFuel "Fission command plus decay heat [W]";
 protected
   Real cmd;
-  Real qNow;
+  Real qDecay;
 algorithm
   if enabled < 0.5 then
     powerCmd := fallbackPower;
     rpsOut := fallbackRps;
     stopReq := 0;
     tOffOut := tOff;
+    pRefOut := pRef;
+    qFuel := fallbackPower;
     return;
   end if;
   (cmd, rpsOut, stopReq) := liveRead(controlPath, fallbackPower, fallbackRps, enabled);
-  // fallbackPower is the geometry operating point. A zero command is a shutdown
-  // at this sample, and the decay curve is scaled by that power.
-  if cmd > 0 then
+  // While fission stays at the reference, decay is the equilibrium share of that
+  // fission (the curve one second after a shutdown). A lower command keeps the
+  // reference and lets the excess decay. Zero fission leaves only that tail.
+  if cmd > 0 and cmd + 1e-3 >= pRef then
+    pRefOut := cmd;
+    tOffOut := simTime - 1;
+    qDecay := decayPower(cmd, tOffOut, simTime, eps);
+  elseif cmd > 0 then
+    pRefOut := pRef;
     tOffOut := tOff;
-    qNow := cmd;
+    qDecay := decayPower(cmd, simTime - 1, simTime, eps) + decayPower(pRef - cmd, tOff, simTime, eps);
   else
-    tOffOut := if pCmdPrev > 0 then simTime else tOff;
-    qNow := decayPower(fallbackPower, tOffOut, simTime, eps);
+    if pRef > 0 then
+      pRefOut := pRef;
+      tOffOut := tOff;
+    elseif pCmdPrev > 0 then
+      pRefOut := pCmdPrev;
+      tOffOut := simTime - 1;
+    else
+      pRefOut := fallbackPower;
+      tOffOut := simTime - 1;
+    end if;
+    qDecay := decayPower(pRefOut, tOffOut, simTime, eps);
   end if;
-  (powerCmd, rpsOut, stopReq) := liveCommit(controlPath, statePath, simTime, qNow, rpsOut, enabled, fuelK, shellK, shieldK, s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11);
-  if powerCmd <= 0 and cmd > 0 then
-    tOffOut := simTime;
-  end if;
+  qFuel := cmd + qDecay;
+  (powerCmd, rpsOut, stopReq) := liveCommit(controlPath, statePath, simTime, qFuel, rpsOut, enabled, fuelK, shellK, shieldK, s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11);
 end liveStep;
