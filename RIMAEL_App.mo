@@ -85,7 +85,7 @@ package RIMAEL
     Real Lovl_deg;
     // overlap length (deg)
     Real staticLen_deg;
-    Real partial;
+    Real overlapFrac;
     Real slack;
   equation
   // Time-varying rotation (deg)
@@ -98,11 +98,11 @@ package RIMAEL
     staticLen_deg = mod360(ss1b_deg - ss1a_deg);
   // Overlap length and fraction (guard against zero-length mobile arc)
     Lovl_deg = overlapArcLenDeg(ss1a_deg, ss1b_deg, msA_deg, msB_deg);
-    partial = if msLen_deg > 0 then max(0, min(1, Lovl_deg/msLen_deg)) else 0;
+    overlapFrac = if msLen_deg > 0 then max(0, min(1, Lovl_deg/msLen_deg)) else 0;
   // Full view exists only while the static arc is wider than the mobile arc.
-  // Gain = arc / (arc − section) so the time average equals the partial-overlap average.
+  // Gain = arc / (arc - section) so the time average equals the partial-overlap average.
     slack = staticLen_deg - msLen_deg;
-    frac = if not fullViewGate then partial elseif slack > 1e-3 then (if Lovl_deg >= msLen_deg - 1e-6 then staticLen_deg/slack else 0) else partial;
+    frac = if not fullViewGate then overlapFrac elseif slack > 1e-3 then (if Lovl_deg >= msLen_deg - 1e-6 then staticLen_deg/slack else 0) else overlapFrac;
     annotation(
       Icon(coordinateSystem(extent = {{-100, -100}, {100, 100}}), graphics = {Rectangle(extent = {{-80, 40}, {80, -40}}, lineColor = {0, 0, 0}), Text(extent = {{-78, 60}, {78, 90}}, textString = "Arc Overlap (deg)"), Ellipse(extent = {{-40, 20}, {40, -20}}), Line(points = {{-80, 0}, {80, 0}}), Line(points = {{0, -40}, {0, 40}})}));
   end CircularSegmentOverlapDeg;
