@@ -1,7 +1,6 @@
 within RIMAEL;
 model Disk
   import Modelica.Units.SI;
-  parameter Real tSwitch;
   // Parameters
   parameter SI.HeatCapacity heat_capacity_section = 6758 "Heat capacity (J/K)";
   parameter SI.Temperature T_start = 293.15 "Start temperature";
@@ -25,29 +24,29 @@ model Disk
     Placement(transformation(origin = {116, 238}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {100, 42}, extent = {{-10, -10}, {10, 10}})));
   Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_b shield2_port2 annotation(
     Placement(transformation(origin = {116, 220}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {100, 14}, extent = {{-10, -10}, {10, 10}})));
-  TwoFaceDiskSection twoFaceDiskSection1(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 1) annotation(
+  TwoFaceDiskSection twoFaceDiskSection1(C = heat_capacity_section, T_start = T_start, section_num = 1) annotation(
     Placement(transformation(origin = {-16, 196}, extent = {{-24, -24}, {24, 24}})));
-  TwoFaceDiskSection twoFaceDiskSection2(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 2) annotation(
+  TwoFaceDiskSection twoFaceDiskSection2(C = heat_capacity_section, T_start = T_start, section_num = 2) annotation(
     Placement(transformation(origin = {-16, 142}, extent = {{-24, -24}, {24, 24}})));
-  TwoFaceDiskSection twoFaceDiskSection3(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 3) annotation(
+  TwoFaceDiskSection twoFaceDiskSection3(C = heat_capacity_section, T_start = T_start, section_num = 3) annotation(
     Placement(transformation(origin = {-16, 88}, extent = {{-24, -24}, {24, 24}})));
-  TwoFaceDiskSection twoFaceDiskSection4(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 4) annotation(
+  TwoFaceDiskSection twoFaceDiskSection4(C = heat_capacity_section, T_start = T_start, section_num = 4) annotation(
     Placement(transformation(origin = {-16, 34}, extent = {{-24, -24}, {24, 24}})));
-  TwoFaceDiskSection twoFaceDiskSection5(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 5) annotation(
+  TwoFaceDiskSection twoFaceDiskSection5(C = heat_capacity_section, T_start = T_start, section_num = 5) annotation(
     Placement(transformation(origin = {-16, -20}, extent = {{-24, -24}, {24, 24}})));
-  TwoFaceDiskSection twoFaceDiskSection6(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 6) annotation(
+  TwoFaceDiskSection twoFaceDiskSection6(C = heat_capacity_section, T_start = T_start, section_num = 6) annotation(
     Placement(transformation(origin = {-16, -74}, extent = {{-24, -24}, {24, 24}})));
-  TwoFaceDiskSection twoFaceDiskSection7(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 7) annotation(
+  TwoFaceDiskSection twoFaceDiskSection7(C = heat_capacity_section, T_start = T_start, section_num = 7) annotation(
     Placement(transformation(origin = {-16, -128}, extent = {{-24, -24}, {24, 24}})));
-  TwoFaceDiskSection twoFaceDiskSection8(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 8) annotation(
+  TwoFaceDiskSection twoFaceDiskSection8(C = heat_capacity_section, T_start = T_start, section_num = 8) annotation(
     Placement(transformation(origin = {-16, -182}, extent = {{-24, -24}, {24, 24}})));
-  TwoFaceDiskSection twoFaceDiskSection9(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 9) annotation(
+  TwoFaceDiskSection twoFaceDiskSection9(C = heat_capacity_section, T_start = T_start, section_num = 9) annotation(
     Placement(transformation(origin = {-16, -236}, extent = {{-24, -24}, {24, 24}})));
-  TwoFaceDiskSection twoFaceDiskSection10(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 10) annotation(
+  TwoFaceDiskSection twoFaceDiskSection10(C = heat_capacity_section, T_start = T_start, section_num = 10) annotation(
     Placement(transformation(origin = {-16, -290}, extent = {{-24, -24}, {24, 24}})));
-  TwoFaceDiskSection twoFaceDiskSection11(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 11) annotation(
+  TwoFaceDiskSection twoFaceDiskSection11(C = heat_capacity_section, T_start = T_start, section_num = 11) annotation(
     Placement(transformation(origin = {-16, -344}, extent = {{-24, -24}, {24, 24}})));
-  TwoFaceDiskSection twoFaceDiskSection12(tSwitch = tSwitch, C = heat_capacity_section, T_start = T_start, section_num = 12) annotation(
+  TwoFaceDiskSection twoFaceDiskSection12(C = heat_capacity_section, T_start = T_start, section_num = 12) annotation(
     Placement(transformation(origin = {-16, -398}, extent = {{-24, -24}, {24, 24}})));
   Modelica.Thermal.HeatTransfer.Sensors.TemperatureSensor tSens1 annotation(
     Placement(transformation(origin = {92, 182}, extent = {{-14, -14}, {14, 14}})));

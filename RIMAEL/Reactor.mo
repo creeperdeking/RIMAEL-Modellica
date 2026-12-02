@@ -28,7 +28,7 @@ model Reactor
     Placement(transformation(origin = {130, -40}, extent = {{-10, -10}, {10, 10}})));
   AirbridgeAbsorption cellHeat annotation(
     Placement(transformation(origin = {110, -40}, extent = {{-10, -10}, {10, 10}})));
-  Disk disk(tSwitch = tShutdown, heat_capacity_section = 23569, T_start = 1373.15) annotation(
+  Disk disk(heat_capacity_section = 23569, T_start = 1373.15) annotation(
     Placement(transformation(origin = {52, -10}, extent = {{-10, -10}, {10, 10}})));
   Modelica.Thermal.HeatTransfer.Sources.PrescribedHeatFlow prescribedHeatFlow annotation(
     Placement(transformation(origin = {-64, 32}, extent = {{-10, -10}, {10, 10}})));

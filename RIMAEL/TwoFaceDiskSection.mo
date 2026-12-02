@@ -1,7 +1,6 @@
 within RIMAEL;
 model TwoFaceDiskSection
   import Modelica.Units.SI;
-  parameter Real tSwitch;
   // Parameters
   parameter SI.HeatCapacity C = 6758 "Heat capacity (J/K)";
   parameter SI.Temperature T_start = 293.15 "Start temperature";
@@ -22,9 +21,9 @@ model TwoFaceDiskSection
     Placement(transformation(origin = {-120, 82}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {-102, 42}, extent = {{-10, -10}, {10, 10}})));
   Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_a shield2_port1 annotation(
     Placement(transformation(origin = {-120, 64}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {-102, 14}, extent = {{-10, -10}, {10, 10}})));
-  DiskSection diskSection1(tSwitch = tSwitch, C = C_each, T_start = T_start, section_num = section_num) annotation(
+  DiskSection diskSection1(C = C_each, T_start = T_start, section_num = section_num) annotation(
     Placement(transformation(origin = {-51, 107}, extent = {{-19, -19}, {19, 19}})));
-  DiskSection diskSection2(tSwitch = tSwitch, C = C_each, T_start = T_start, section_num = section_num) annotation(
+  DiskSection diskSection2(C = C_each, T_start = T_start, section_num = section_num) annotation(
     Placement(transformation(origin = {-51, -9}, extent = {{-19, -19}, {19, 19}})));
   Modelica.Thermal.HeatTransfer.Interfaces.HeatPort_b fuel_port2 annotation(
     Placement(transformation(origin = {-120, 2}, extent = {{-10, -10}, {10, 10}}), iconTransformation(origin = {100, 98}, extent = {{-10, -10}, {10, 10}})));
