@@ -7,8 +7,8 @@ The top-level experiment is `RIMAEL.Reactor` (default stop time 700 s).
 ## What the simulation represents
 
 1. The fuel plate is one lumped mass heated by `P0`, then by the decay term after `tShutdown`.
-2. The disk is 12 sections. Each section is a `TwoFaceDiskSection`: two half-capacities tied through the disk thickness.
-3. Fuel and TPV exchange uses a 60° window (`Lm = 2`). The overlap fraction scales radiation and helium conduction in both directions.
+2. The disk is 12 sections of 30°. Each section is a `TwoFaceDiskSection`: two half-capacities tied through the disk thickness.
+3. Fuel and TPV exchange uses that 30° section. The overlap fraction scales radiation and helium conduction in both directions, including partial overlap.
 4. Shield exchange uses the 30° section. It is on only while that whole section lies on a shield arc, in both directions. During that full view the flux is raised so a revolution moves the same heat as partial overlap.
 5. After `tShutdown`, rotation stops. Helium conduction stays at the same conductance; it does not switch on at shutdown.
 6. The shield is one graphite capacitor. The vacuum shell radiates to the cells through `AirbridgeAbsorption`.
