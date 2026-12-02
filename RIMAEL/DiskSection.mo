@@ -56,17 +56,20 @@ protected
   parameter Real tpv_b = tpv_a + tpv_len;
   parameter Real sh2_a = tpv_b;
   parameter Real sh2_b = sh2_a + sh2_len;
-  // Mobile window for this sector (Lm sectors wide), matching the previous Lm=2 setup.
+  // Mobile window for fuel and TPV (Lm sectors wide), matching the previous Lm=2 setup.
   parameter Real ms_a = (section_num - 1)*delta;
   parameter Real ms_b = ms_a + (if Lm >= N then Lm*delta - eps_arc else Lm*delta);
+  // Shield exchange uses the section itself, one sector wide.
+  parameter Real sec_a = (section_num - 1)*delta;
+  parameter Real sec_b = sec_a + delta;
 public
-  CircularSegmentOverlapDeg ovl_shield2(ss1a_deg = sh2_a, ss1b_deg = sh2_b, ms1a_deg = ms_a, ms1b_deg = ms_b, rotRPS = rotRPS_common) annotation(
+  CircularSegmentOverlapDeg ovl_shield2(ss1a_deg = sh2_a, ss1b_deg = sh2_b, ms1a_deg = sec_a, ms1b_deg = sec_b, rotRPS = rotRPS_common, fullViewGate = true) annotation(
     Placement(transformation(origin = {-63, -77}, extent = {{-15, -15}, {15, 15}})));
   CircularSegmentOverlapDeg ovl_TPV(ss1a_deg = tpv_a, ss1b_deg = tpv_b, ms1a_deg = ms_a, ms1b_deg = ms_b, rotRPS = rotRPS_common) annotation(
     Placement(transformation(origin = {-63, -5}, extent = {{-15, -15}, {15, 15}})));
   CircularSegmentOverlapDeg ovl_fuel(ss1a_deg = fuel_a, ss1b_deg = fuel_b, ms1a_deg = ms_a, ms1b_deg = ms_b, rotRPS = rotRPS_common) annotation(
     Placement(transformation(origin = {-63, 127}, extent = {{-15, -15}, {15, 15}})));
-  CircularSegmentOverlapDeg ovl_shield1(ss1a_deg = sh1_a, ss1b_deg = sh1_b, ms1a_deg = ms_a, ms1b_deg = ms_b, rotRPS = rotRPS_common) annotation(
+  CircularSegmentOverlapDeg ovl_shield1(ss1a_deg = sh1_a, ss1b_deg = sh1_b, ms1a_deg = sec_a, ms1b_deg = sec_b, rotRPS = rotRPS_common, fullViewGate = true) annotation(
     Placement(transformation(origin = {-63, 65}, extent = {{-15, -15}, {15, 15}})));
   Modelica.Thermal.HeatTransfer.Components.HeatCapacitor disk_section_heatCapacitor(C = C, T(start = T_start)) annotation(
     Placement(transformation(origin = {85, 171}, extent = {{-19, -19}, {19, 19}})));

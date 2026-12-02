@@ -78,8 +78,9 @@ package RIMAEL
     parameter Real ms1b_deg = 150 "Mobile segment end   (deg)";
     // Mobile rotation speed (rotations per second; can be negative)
     input Real rotRPS = 0.1 "Mobile rotation speed (rev/s)";
+    parameter Boolean fullViewGate = false "0 unless the mobile arc is fully inside the static arc, then the duty-cycle gain";
     // Outputs
-    Modelica.Blocks.Interfaces.RealOutput frac "Overlap as a fraction of the MOBILE segment length (0..1)" annotation(
+    Modelica.Blocks.Interfaces.RealOutput frac "Partial overlap 0..1, or full-view duty-cycle gain" annotation(
       Placement(transformation(extent = {{90, -10}, {110, 10}}), iconTransformation(extent = {{90, -10}, {110, 10}})));
   protected
     constant Real CIRCLE = 360;
@@ -92,6 +93,9 @@ package RIMAEL
     // mobile arc bounds at time t
     Real Lovl_deg;
     // overlap length (deg)
+    Real staticLen_deg;
+    Real partial;
+    Real slack;
   equation
   // Time-varying rotation (deg)
     theta_deg = CIRCLE*rotRPS*time;
@@ -100,9 +104,14 @@ package RIMAEL
     msB_deg = ms1b_deg + theta_deg;
   // Mobile arc length (constant)
     msLen_deg = mod360(ms1b_deg - ms1a_deg);
+    staticLen_deg = mod360(ss1b_deg - ss1a_deg);
   // Overlap length and fraction (guard against zero-length mobile arc)
     Lovl_deg = overlapArcLenDeg(ss1a_deg, ss1b_deg, msA_deg, msB_deg);
-    frac = if msLen_deg > 0 then max(0, min(1, Lovl_deg/msLen_deg)) else 0;
+    partial = if msLen_deg > 0 then max(0, min(1, Lovl_deg/msLen_deg)) else 0;
+  // Full view exists only while the static arc is wider than the mobile arc.
+  // Gain = arc / (arc − section) so the time average equals the partial-overlap average.
+    slack = staticLen_deg - msLen_deg;
+    frac = if not fullViewGate then partial elseif slack > 1e-3 then (if Lovl_deg >= msLen_deg - 1e-6 then staticLen_deg/slack else 0) else partial;
     annotation(
       Icon(coordinateSystem(extent = {{-100, -100}, {100, 100}}), graphics = {Rectangle(extent = {{-80, 40}, {80, -40}}, lineColor = {0, 0, 0}), Text(extent = {{-78, 60}, {78, 90}}, textString = "Arc Overlap (deg)"), Ellipse(extent = {{-40, 20}, {40, -20}}), Line(points = {{-80, 0}, {80, 0}}), Line(points = {{0, -40}, {0, 40}})}));
   end CircularSegmentOverlapDeg;
@@ -148,13 +157,17 @@ package RIMAEL
     import Modelica.Units.SI;
     extends Modelica.Thermal.HeatTransfer.Interfaces.Element1D;
     parameter Real Gr_base(min = 0) = 1 "Radiation factor (e.g., ε*A or A/(1/ε1+1/ε2-1))";
-    Modelica.Blocks.Interfaces.RealInput f "Visible/view fraction 0..1" annotation(
+    parameter Boolean intoPortA = false "If true, heat may enter port_a and cannot leave it";
+    Modelica.Blocks.Interfaces.RealInput f "View fraction. Above 1 is a full-view duty-cycle gain" annotation(
       Placement(transformation(extent = {{-10, 90}, {10, 110}}), iconTransformation(extent = {{-10, 90}, {10, 110}})));
   protected
     Real fclamped;
+    Real Q_raw;
   equation
-    fclamped = max(0, min(1, f));
-    Q_flow = fclamped*Gr_base*Modelica.Constants.sigma*(port_a.T^4 - port_b.T^4);
+    fclamped = max(0, f);
+    Q_raw = fclamped*Gr_base*Modelica.Constants.sigma*(port_a.T^4 - port_b.T^4);
+    // Q_flow is heat from port_a to port_b. A negative value enters port_a.
+    Q_flow = if intoPortA then min(Q_raw, 0) else Q_raw;
     annotation(
       Icon(coordinateSystem(extent = {{-100, -100}, {100, 100}})),
       Diagram(coordinateSystem(extent = {{-100, -100}, {100, 100}})),
@@ -166,16 +179,20 @@ package RIMAEL
     parameter Real tSwitch;
     parameter Real Gon = 5 "W/K";
     parameter Real Goff = 0 "W/K";
-    Modelica.Blocks.Interfaces.RealInput f "Visible/view fraction 0..1" annotation(
+    parameter Boolean intoPortA = false "If true, heat may enter port_a and cannot leave it";
+    Modelica.Blocks.Interfaces.RealInput f "View fraction. Above 1 is a full-view duty-cycle gain" annotation(
       Placement(transformation(extent = {{-10, 90}, {10, 110}}), iconTransformation(extent = {{-10, 90}, {10, 110}})));
   protected
     Real G "W/K";
     Real fclamped;
+    Real Q_raw;
   equation
-    fclamped = max(0, min(1, f));
+    fclamped = max(0, f);
   // switch conductance at tSwitch
     G = if time < tSwitch then Goff else Gon;
-    Q_flow = fclamped*G*dT;
+    Q_raw = fclamped*G*dT;
+    // Q_flow is heat from port_a to port_b. A negative value enters port_a.
+    Q_flow = if intoPortA then min(Q_raw, 0) else Q_raw;
     annotation(
       Icon(coordinateSystem(preserveAspectRatio = true, extent = {{-100, -100}, {100, 100}}), graphics = {Rectangle(extent = {{-90, 70}, {90, -70}}, pattern = LinePattern.None, fillColor = {192, 192, 192}, fillPattern = FillPattern.Backward), Line(points = {{-90, 70}, {-90, -70}}, thickness = 0.5), Line(points = {{90, 70}, {90, -70}}, thickness = 0.5), Text(extent = {{-150, 120}, {150, 80}}, textString = "%name", textColor = {0, 0, 255}), Text(extent = {{-150, -80}, {150, -110}}, textString = "G=%G")}),
       Documentation(info = "<html>
@@ -285,17 +302,20 @@ package RIMAEL
     parameter Real tpv_b = tpv_a + tpv_len;
     parameter Real sh2_a = tpv_b;
     parameter Real sh2_b = sh2_a + sh2_len;
-    // Mobile window for this sector (Lm sectors wide), matching the previous Lm=2 setup.
+    // Mobile window for fuel and TPV (Lm sectors wide), matching the previous Lm=2 setup.
     parameter Real ms_a = (section_num - 1)*delta;
     parameter Real ms_b = ms_a + (if Lm >= N then Lm*delta - eps_arc else Lm*delta);
+    // Shield exchange uses the section itself, one sector wide.
+    parameter Real sec_a = (section_num - 1)*delta;
+    parameter Real sec_b = sec_a + delta;
   public
-    CircularSegmentOverlapDeg ovl_shield2(ss1a_deg = sh2_a, ss1b_deg = sh2_b, ms1a_deg = ms_a, ms1b_deg = ms_b, rotRPS = rotRPS_common) annotation(
+    CircularSegmentOverlapDeg ovl_shield2(ss1a_deg = sh2_a, ss1b_deg = sh2_b, ms1a_deg = sec_a, ms1b_deg = sec_b, rotRPS = rotRPS_common, fullViewGate = true) annotation(
       Placement(transformation(origin = {-63, -77}, extent = {{-15, -15}, {15, 15}})));
     CircularSegmentOverlapDeg ovl_TPV(ss1a_deg = tpv_a, ss1b_deg = tpv_b, ms1a_deg = ms_a, ms1b_deg = ms_b, rotRPS = rotRPS_common) annotation(
       Placement(transformation(origin = {-63, -5}, extent = {{-15, -15}, {15, 15}})));
     CircularSegmentOverlapDeg ovl_fuel(ss1a_deg = fuel_a, ss1b_deg = fuel_b, ms1a_deg = ms_a, ms1b_deg = ms_b, rotRPS = rotRPS_common) annotation(
       Placement(transformation(origin = {-63, 127}, extent = {{-15, -15}, {15, 15}})));
-    CircularSegmentOverlapDeg ovl_shield1(ss1a_deg = sh1_a, ss1b_deg = sh1_b, ms1a_deg = ms_a, ms1b_deg = ms_b, rotRPS = rotRPS_common) annotation(
+    CircularSegmentOverlapDeg ovl_shield1(ss1a_deg = sh1_a, ss1b_deg = sh1_b, ms1a_deg = sec_a, ms1b_deg = sec_b, rotRPS = rotRPS_common, fullViewGate = true) annotation(
       Placement(transformation(origin = {-63, 65}, extent = {{-15, -15}, {15, 15}})));
     Modelica.Thermal.HeatTransfer.Components.HeatCapacitor disk_section_heatCapacitor(C = C, T(start = T_start)) annotation(
       Placement(transformation(origin = {85, 171}, extent = {{-19, -19}, {19, 19}})));
