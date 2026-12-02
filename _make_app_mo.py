@@ -17,7 +17,10 @@ ORDER = [
     "TwoFaceDiskSection",
     "Disk",
     "AirbridgeAbsorption",
+    "decayPower",
     "LiveExchange",
+    "liveCommit",
+    "liveStep",
     "Reactor",
 ]
 

@@ -956,8 +956,64 @@ package RIMAEL
     Q_flow = area_cm2*absorbed.y[1];
   end AirbridgeAbsorption;
 
-  impure function liveExchange
-    "Read reactor power and disk speed, and record temperatures, once per live sample."
+  function decayPower
+    "ANS-like decay heat after a shutdown. tau is hours since tOff."
+    input Real P "Fission power before shutdown [W]";
+    input Real tOff "Shutdown time [s]";
+    input Real t "Current time [s]";
+    input Real eps "Minimum tau [h], avoiding the singularity at shutdown";
+    output Real Q "Decay heat [W]";
+  protected
+    Real tau;
+  algorithm
+    tau := max((t - tOff)/3600, eps);
+    Q := 0.0128*P*(tau^(-0.2) - (7200 + tau)^(-0.2));
+  end decayPower;
+
+  impure function liveRead
+    "Read the live power command and disk speed."
+    input String controlPath;
+    input Real fallbackPower;
+    input Real fallbackRps;
+    input Real enabled;
+    output Real powerW;
+    output Real rps;
+    output Real stopReq;
+    external "C" rimael_live_read(controlPath, fallbackPower, fallbackRps, enabled, powerW, rps, stopReq) annotation(
+      Include = "#include \"../RIMAEL/rimael_live.c\"");
+  end liveRead;
+
+  impure function liveCommit
+    "Record the fuel power that is actually applied, then pace wall time."
+    input String controlPath;
+    input String statePath;
+    input Real simTime;
+    input Real reportPower;
+    input Real reportRps;
+    input Real enabled;
+    input Real fuelK;
+    input Real shellK;
+    input Real shieldK;
+    input Real s0;
+    input Real s1;
+    input Real s2;
+    input Real s3;
+    input Real s4;
+    input Real s5;
+    input Real s6;
+    input Real s7;
+    input Real s8;
+    input Real s9;
+    input Real s10;
+    input Real s11;
+    output Real powerW;
+    output Real rps;
+    output Real stopReq;
+    external "C" rimael_live_commit(controlPath, statePath, simTime, reportPower, reportRps, enabled, fuelK, shellK, shieldK, s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, powerW, rps, stopReq);
+  end liveCommit;
+
+  impure function liveStep
+    "One live sample. A command of 0 is a shutdown, and the fuel power is decay heat."
     input String controlPath;
     input String statePath;
     input Real simTime;
@@ -979,13 +1035,39 @@ package RIMAEL
     input Real s9;
     input Real s10;
     input Real s11;
-    input Real angleDeg "Simulated disk rotation [deg], the same angle the section windows use";
-    output Real powerW;
-    output Real rps;
+    input Real tOff;
+    input Real pCmdPrev;
+    input Real eps;
+    output Real powerCmd;
+    output Real rpsOut;
     output Real stopReq;
-    external "C" rimael_live_exchange(controlPath, statePath, simTime, fallbackPower, fallbackRps, enabled, fuelK, shellK, shieldK, s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, angleDeg, powerW, rps, stopReq) annotation(
-      Include = "#include \"../RIMAEL/rimael_live.c\"");
-  end liveExchange;
+    output Real tOffOut;
+  protected
+    Real cmd;
+    Real qNow;
+  algorithm
+    if enabled < 0.5 then
+      powerCmd := fallbackPower;
+      rpsOut := fallbackRps;
+      stopReq := 0;
+      tOffOut := tOff;
+      return;
+    end if;
+    (cmd, rpsOut, stopReq) := liveRead(controlPath, fallbackPower, fallbackRps, enabled);
+    // fallbackPower is the geometry operating point. A zero command is a shutdown
+    // at this sample, and the decay curve is scaled by that power.
+    if cmd > 0 then
+      tOffOut := tOff;
+      qNow := cmd;
+    else
+      tOffOut := if pCmdPrev > 0 then simTime else tOff;
+      qNow := decayPower(fallbackPower, tOffOut, simTime, eps);
+    end if;
+    (powerCmd, rpsOut, stopReq) := liveCommit(controlPath, statePath, simTime, qNow, rpsOut, enabled, fuelK, shellK, shieldK, s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11);
+    if powerCmd <= 0 and cmd > 0 then
+      tOffOut := simTime;
+    end if;
+  end liveStep;
 
   model Reactor
     inner parameter Real Gr_fuel = 1.009 "Fuel-disk radiation factor of one face fully on the fuel arc" annotation(Evaluate = false);
@@ -1009,7 +1091,9 @@ package RIMAEL
     // runs once at t = 0 and returns without sleeping. A live session overrides both.
     parameter Boolean liveControl = false "Power and speed come from the live control file" annotation(Evaluate = false);
     parameter Real liveStepS = 1e12 "Live communication step [s]" annotation(Evaluate = false);
-    discrete Real P_live(start = P0, fixed = true);
+    parameter Real P_cmd0 = 0 "Live power command at t = 0 [W]. Zero means a shutdown at t = 0" annotation(Evaluate = false);
+    discrete Real P_live(start = P_cmd0, fixed = true);
+    discrete Real tOff(start = 0, fixed = true) "Time the live command became zero [s]";
     discrete Real rps_live(start = rpsDisk, fixed = true);
     discrete Real stop_live(start = 0, fixed = true);
     inner Real rotRPS_common "rev/s";
@@ -1028,7 +1112,7 @@ package RIMAEL
       Placement(transformation(origin = {52, -10}, extent = {{-10, -10}, {10, 10}})));
     Modelica.Thermal.HeatTransfer.Sources.PrescribedHeatFlow prescribedHeatFlow annotation(
       Placement(transformation(origin = {-64, 32}, extent = {{-10, -10}, {10, 10}})));
-    Modelica.Blocks.Sources.RealExpression Qexpr(y = if liveControl then P_live elseif time < tShutdown then P0 else 0.0128*P0*(max((time - tShutdown)/3600, eps)^(-0.2) - (7200 + max((time - tShutdown)/3600, eps))^(-0.2))) annotation(
+    Modelica.Blocks.Sources.RealExpression Qexpr(y = if not liveControl then (if time < tShutdown then P0 else decayPower(P0, tShutdown, time, eps)) elseif P_live > 0 then P_live else decayPower(P0, tOff, time, eps)) annotation(
       Placement(transformation(origin = {-102, 32}, extent = {{-10, -10}, {10, 10}})));
     Modelica.Blocks.Sources.RealExpression rotationSpeed(y = if liveControl then rps_live elseif time < tShutdown then rpsDisk else 0) annotation(
       Placement(transformation(origin = {-102, 8}, extent = {{-10, -10}, {10, 10}})));
@@ -1036,7 +1120,7 @@ package RIMAEL
     rotRPS_common = rotationSpeed.y;
     diskAngle_deg = mod360(360 * rotRPS_common * time);
     when sample(0, liveStepS) then
-      (P_live, rps_live, stop_live) = liveExchange("live_control.txt", "live_state.txt", time, P0, rpsDisk, if liveControl then 1 else 0, FuelPlate.T, VacuumShell.T, Shield.T, disk.T_section[1], disk.T_section[2], disk.T_section[3], disk.T_section[4], disk.T_section[5], disk.T_section[6], disk.T_section[7], disk.T_section[8], disk.T_section[9], disk.T_section[10], disk.T_section[11], disk.T_section[12], diskAngle_deg);
+      (P_live, rps_live, stop_live, tOff) = liveStep("live_control.txt", "live_state.txt", time, P0, rpsDisk, if liveControl then 1 else 0, FuelPlate.T, VacuumShell.T, Shield.T, disk.T_section[1], disk.T_section[2], disk.T_section[3], disk.T_section[4], disk.T_section[5], disk.T_section[6], disk.T_section[7], disk.T_section[8], disk.T_section[9], disk.T_section[10], disk.T_section[11], disk.T_section[12], pre(tOff), pre(P_live), eps);
     end when;
     when stop_live > 0.5 then
       terminate("Live control stopped");

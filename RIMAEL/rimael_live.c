@@ -52,29 +52,17 @@ static int read_control(const char* path, double* power, double* rps, double* sc
   return 1;
 }
 
-void rimael_live_exchange(
+static void publish_command(
   const char* controlPath,
-  const char* statePath,
-  double simTime,
   double fallbackPower,
   double fallbackRps,
   double enabled,
-  double fuelK,
-  double shellK,
-  double shieldK,
-  double s0, double s1, double s2, double s3, double s4, double s5,
-  double s6, double s7, double s8, double s9, double s10, double s11,
-  double angleDeg,
   double* powerW,
   double* rps,
   double* stopReq
 ) {
   double scale = 1.0;
   int run = 1;
-  double remain;
-  double dSim;
-  FILE* out;
-
   if (!g_locale_ready) {
     setlocale(LC_NUMERIC, "C");
     g_locale_ready = 1;
@@ -90,40 +78,80 @@ void rimael_live_exchange(
     g_rps = fallbackRps;
     g_have = 1;
   }
-  if (read_control(controlPath, &g_power, &g_rps, &scale, &run)) {
-    /* control file is the source of the command */
-  }
+  read_control(controlPath, &g_power, &g_rps, &scale, &run);
   *powerW = g_power;
   *rps = g_rps;
   *stopReq = run ? 0.0 : 1.0;
+}
 
+void rimael_live_read(
+  const char* controlPath,
+  double fallbackPower,
+  double fallbackRps,
+  double enabled,
+  double* powerW,
+  double* rps,
+  double* stopReq
+) {
+  publish_command(controlPath, fallbackPower, fallbackRps, enabled, powerW, rps, stopReq);
+}
+
+/* Write the fuel power that is actually applied, then pace wall time.
+ * A command of 0 is recorded as decay heat, which the caller passes in. */
+void rimael_live_commit(
+  const char* controlPath,
+  const char* statePath,
+  double simTime,
+  double reportPower,
+  double reportRps,
+  double enabled,
+  double fuelK,
+  double shellK,
+  double shieldK,
+  double s0, double s1, double s2, double s3, double s4, double s5,
+  double s6, double s7, double s8, double s9, double s10, double s11,
+  double* powerW,
+  double* rps,
+  double* stopReq
+) {
+  double scale = 1.0;
+  int run = 1;
+  double remain;
+  double dSim;
+  FILE* out;
+  if (enabled < 0.5) {
+    *powerW = reportPower;
+    *rps = reportRps;
+    *stopReq = 0.0;
+    return;
+  }
   out = fopen(statePath, "a");
   if (out) {
-    /* Section 0 only. The page turns the disk itself and reuses this
-     * temperature for whichever place section 0 is passing. */
-    (void)s1; (void)s2; (void)s3; (void)s4; (void)s5; (void)s6;
-    (void)s7; (void)s8; (void)s9; (void)s10; (void)s11; (void)angleDeg;
-    fprintf(out, "%.6f %.8g %.8g %.6f %.6f %.6f %.6f\n",
-      simTime, g_power, g_rps, fuelK, shellK, shieldK, s0);
+    fprintf(out, "%.6f %.8g %.8g %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f\n",
+      simTime, reportPower, reportRps, fuelK, shellK, shieldK,
+      s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11);
     fflush(out);
     fclose(out);
   }
-
+  if (!read_control(controlPath, &g_power, &g_rps, &scale, &run)) {
+    scale = 1.0;
+    run = 1;
+  }
   if (g_last_sim < 0.0) {
     g_last_sim = simTime;
+    publish_command(controlPath, reportPower, reportRps, enabled, powerW, rps, stopReq);
     return;
   }
   dSim = simTime - g_last_sim;
   g_last_sim = simTime;
-  if (dSim <= 1e-9 || !run) return;
-  remain = dSim / scale;
-  while (remain > 0.0 && run) {
-    double slice = remain > 0.05 ? 0.05 : remain;
-    sleep_sec(slice);
-    remain -= slice;
-    read_control(controlPath, &g_power, &g_rps, &scale, &run);
+  if (dSim > 1e-9 && run) {
+    remain = dSim / scale;
+    while (remain > 0.0 && run) {
+      double slice = remain > 0.05 ? 0.05 : remain;
+      sleep_sec(slice);
+      remain -= slice;
+      read_control(controlPath, &g_power, &g_rps, &scale, &run);
+    }
   }
-  if (!run) *stopReq = 1.0;
-  *powerW = g_power;
-  *rps = g_rps;
+  publish_command(controlPath, reportPower, reportRps, enabled, powerW, rps, stopReq);
 }
